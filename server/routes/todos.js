@@ -26,6 +26,16 @@ function normalizeString(value) {
   return trimmed.length ? trimmed : undefined;
 }
 
+function normalizeCategory(value) {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') {
+    throw makeError('VALIDATION_ERROR', 'Invalid request', {
+      fields: { category: 'must be a string' },
+    });
+  }
+  return value.trim();
+}
+
 function normalizePriority(value) {
   const str = normalizeString(value);
   if (!str) return undefined;
@@ -143,7 +153,7 @@ function asyncSafe(handler) {
 router.get(
   '/',
   asyncSafe((req, res) => {
-    const category = normalizeString(req.query.category);
+    const category = normalizeCategory(req.query.category);
     const search = normalizeString(req.query.search);
 
     let priority;
@@ -193,7 +203,7 @@ router.post(
       });
     }
 
-    const category = normalizeString(body.category) ?? '';
+    const category = normalizeCategory(body.category) ?? '';
 
     const priorityRaw = body.priority === undefined ? 'medium' : body.priority;
     if (typeof priorityRaw !== 'string' || !priorityRaw.trim()) {
@@ -283,7 +293,7 @@ router.put(
 
     const completed = body.completed !== undefined ? coerceCompleted(body.completed) : existing.completed;
 
-    const category = body.category !== undefined ? (normalizeString(body.category) ?? '') : existing.category;
+    const category = body.category !== undefined ? (normalizeCategory(body.category) ?? '') : existing.category;
 
     let priority = existing.priority;
     if (body.priority !== undefined) {
