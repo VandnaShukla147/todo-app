@@ -130,8 +130,8 @@ router.put('/:id', (req, res, next) => {
     const normalizedTitle = validateTitleIfPresent(title);
     const normalizedCompleted = validateCompletedIfPresent(completed);
 
-    const nextTitle =
-      title !== undefined ? requireNonEmptyTitle(normalizedTitle) : existing.title;
+    // If provided, normalizedTitle is already trimmed and validated (rejects empty titles).
+    const nextTitle = title !== undefined ? normalizedTitle : existing.title;
     const nextCategory = category !== undefined ? normalizeString(category) ?? '' : existing.category;
 
     let nextPriority = existing.priority;
