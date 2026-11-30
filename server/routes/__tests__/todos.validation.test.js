@@ -80,6 +80,7 @@ function createAppWithInMemoryDb() {
   const originalRouterModule = require.cache[routerPath];
   const injectedDbModule = new Module(dbPath);
   injectedDbModule.exports = db;
+  injectedDbModule.loaded = true;
   require.cache[dbPath] = injectedDbModule;
   delete require.cache[routerPath];
 
