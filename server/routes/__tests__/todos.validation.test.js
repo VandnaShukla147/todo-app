@@ -166,6 +166,19 @@ test('POST /api/todos trims category and preserves an empty category', async () 
   }
 });
 
+test('POST /api/todos rejects a non-string category', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'POST', '/api/todos', { title: 'x', category: 123 });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+    assert.equal(res.json.error.details.fields.category, 'must be a string');
+  } finally {
+    server.close();
+  }
+});
+
 test('PUT /api/todos/reorder rejects duplicates', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
