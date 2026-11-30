@@ -9,6 +9,7 @@ export default function App() {
   const [todos, setTodos] = useState([]);
   const [filters, setFilters] = useState({ category: '', priority: '', search: '' });
   const [editingTodo, setEditingTodo] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const loadTodos = useCallback(async () => {
     const data = await fetchTodos(filters);
@@ -20,29 +21,54 @@ export default function App() {
   }, [loadTodos]);
 
   const handleCreate = async (data) => {
-    await createTodo(data);
-    loadTodos();
+    try {
+      await createTodo(data);
+      setErrorMessage('');
+      loadTodos();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred.');
+    }
   };
 
   const handleUpdate = async (id, data) => {
-    await updateTodo(id, data);
-    setEditingTodo(null);
-    loadTodos();
+    try {
+      await updateTodo(id, data);
+      setEditingTodo(null);
+      setErrorMessage('');
+      loadTodos();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred.');
+    }
   };
 
   const handleDelete = async (id) => {
-    await deleteTodo(id);
-    loadTodos();
+    try {
+      await deleteTodo(id);
+      setErrorMessage('');
+      loadTodos();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred.');
+    }
   };
 
   const handleToggle = async (todo) => {
-    await updateTodo(todo.id, { completed: !todo.completed });
-    loadTodos();
+    try {
+      await updateTodo(todo.id, { completed: !todo.completed });
+      setErrorMessage('');
+      loadTodos();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred.');
+    }
   };
 
   const handleReorder = async (orderedIds) => {
-    await reorderTodos(orderedIds);
-    loadTodos();
+    try {
+      await reorderTodos(orderedIds);
+      setErrorMessage('');
+      loadTodos();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred.');
+    }
   };
 
   const categories = [...new Set(todos.map((t) => t.category).filter(Boolean))];
@@ -50,6 +76,11 @@ export default function App() {
   return (
     <div className={styles.app}>
       <h1 className={styles.title}>Todo List</h1>
+      {errorMessage ? (
+        <div role="alert">
+          {errorMessage}
+        </div>
+      ) : null}
       <TodoForm
         onSubmit={editingTodo ? (data) => handleUpdate(editingTodo.id, data) : handleCreate}
         editingTodo={editingTodo}
