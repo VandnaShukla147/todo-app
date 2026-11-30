@@ -3,6 +3,7 @@ import { fetchTodos, createTodo, updateTodo, deleteTodo, reorderTodos } from './
 import TodoForm from './components/TodoForm';
 import TodoList from './components/TodoList';
 import FilterBar from './components/FilterBar';
+import ErrorBanner from './components/ErrorBanner';
 import styles from './App.module.css';
 
 function isApiError(error) {
@@ -121,19 +122,7 @@ export default function App() {
     <div className={styles.app}>
       <h1 className={styles.title}>Todo List</h1>
 
-      {error ? (
-        <div role="alert" aria-live="polite" className={styles.errorBanner}>
-          <span className={styles.errorText}>{String(error)}</span>
-          <button
-            type="button"
-            className={styles.errorDismiss}
-            onClick={dismissError}
-            aria-label="Dismiss error"
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
+      <ErrorBanner message={error} onDismiss={dismissError} />
 
       <TodoForm
         onSubmit={editingTodo ? (data) => handleUpdate(editingTodo.id, data) : handleCreate}
