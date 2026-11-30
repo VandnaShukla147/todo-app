@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const Module = require('node:module');
 const express = require('express');
 
 function requestJson(server, method, path, body) {
@@ -71,18 +72,24 @@ function createAppWithInMemoryDb() {
     1
   );
 
-  // Wire router but inject db by monkeypatching require cache for ../db.
+  // Inject this test's database while loading the router, then restore both
+  // cache entries so each test receives a router bound to its own database.
   const dbPath = require.resolve('../../db');
-  const original = require.cache[dbPath];
-  require.cache[dbPath] = { exports: db };
+  const routerPath = require.resolve('../todos');
+  const originalDbModule = require.cache[dbPath];
+  const originalRouterModule = require.cache[routerPath];
+  const injectedDbModule = new Module(dbPath);
+  injectedDbModule.exports = db;
+  require.cache[dbPath] = injectedDbModule;
+  delete require.cache[routerPath];
 
   const todosRouter = require('../todos');
 
-  // restore cache entry after require so subsequent requires use original
-  if (original) require.cache[dbPath] = original;
+  if (originalDbModule) require.cache[dbPath] = originalDbModule;
   else delete require.cache[dbPath];
+  if (originalRouterModule) require.cache[routerPath] = originalRouterModule;
+  else delete require.cache[routerPath];
 
-  const { HttpError } = require('../../lib/httpErrors');
   const app = express();
   app.use(express.json());
   app.use('/api/todos', todosRouter);
@@ -137,13 +144,27 @@ test('PUT /api/todos/reorder rejects duplicates', async () => {
   }
 });
 
-test('PUT /api/todos/reorder rejects missing ids with 409', async () => {
+test('PUT /api/todos/reorder rejects missing ids with 409 CONFLICT', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
   try {
     const res = await requestJson(server, 'PUT', '/api/todos/reorder', { orderedIds: [1] });
     assert.equal(res.status, 409);
     assert.equal(res.json.error.code, 'CONFLICT');
+    assert.deepEqual(res.json.error.details.missingIds, [2]);
+  } finally {
+    server.close();
+  }
+});
+
+test('PUT /api/todos/reorder rejects unknown ids with 409 CONFLICT', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'PUT', '/api/todos/reorder', { orderedIds: [1, 99] });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error.code, 'CONFLICT');
+    assert.deepEqual(res.json.error.details.unknownIds, [99]);
   } finally {
     server.close();
   }
