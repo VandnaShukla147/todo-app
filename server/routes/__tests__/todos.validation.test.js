@@ -9,6 +9,11 @@ const http = require('node:http');
 const Module = require('node:module');
 const express = require('express');
 
+const testDatabases = [];
+test.after(() => {
+  testDatabases.forEach((db) => db.close());
+});
+
 function requestJson(server, method, path, body) {
   return new Promise((resolve, reject) => {
     const data = body ? Buffer.from(JSON.stringify(body)) : null;
@@ -45,6 +50,7 @@ function createAppWithInMemoryDb() {
   // Create a fresh better-sqlite3 in-memory DB for each test app.
   const Database = require('better-sqlite3');
   const db = new Database(':memory:');
+  testDatabases.push(db);
   db.pragma('journal_mode = WAL');
   db.exec(`
     CREATE TABLE IF NOT EXISTS todos (
