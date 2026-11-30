@@ -191,6 +191,18 @@ test('PUT /api/todos/reorder rejects duplicates', async () => {
   }
 });
 
+test('PUT /api/todos/:id rejects a malformed numeric id', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'PUT', '/api/todos/1junk', { title: 'x' });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+  } finally {
+    server.close();
+  }
+});
+
 test('PUT /api/todos/reorder rejects missing ids with 409 CONFLICT', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
