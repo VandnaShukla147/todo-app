@@ -89,10 +89,13 @@ router.put('/reorder', (req, res, next) => {
 
     // Full-set required policy: must contain exactly all ids in DB (no missing, no extras)
     if (missing.length > 0 || extra.length > 0) {
-      throw badRequest('orderedIds must include exactly all todo ids', {
-        code: 'VALIDATION_ERROR',
-        details: { missing, extra },
-      });
+      throw badRequest('VALIDATION_ERROR', 'Validation failed', [
+        {
+          field: 'orderedIds',
+          message: 'orderedIds must include exactly all todo ids',
+          meta: { missing, extra },
+        },
+      ]);
     }
 
     const update = db.prepare('UPDATE todos SET sort_order = ? WHERE id = ?');
@@ -124,10 +127,11 @@ router.put('/:id', (req, res, next) => {
 
     const { title, completed, category, priority } = req.body || {};
 
-    validateTitleIfPresent(title);
-    validateCompletedIfPresent(completed);
+    const normalizedTitle = validateTitleIfPresent(title);
+    const normalizedCompleted = validateCompletedIfPresent(completed);
 
-    const nextTitle = title !== undefined ? requireNonEmptyTitle(title) : existing.title;
+    const nextTitle =
+      title !== undefined ? requireNonEmptyTitle(normalizedTitle) : existing.title;
     const nextCategory = category !== undefined ? normalizeString(category) ?? '' : existing.category;
 
     let nextPriority = existing.priority;
@@ -137,7 +141,7 @@ router.put('/:id', (req, res, next) => {
       nextPriority = normalized ?? existing.priority;
     }
 
-    const nextCompleted = completed !== undefined ? completed : existing.completed;
+    const nextCompleted = completed !== undefined ? normalizedCompleted : existing.completed;
 
     db.prepare('UPDATE todos SET title = ?, completed = ?, category = ?, priority = ? WHERE id = ?').run(
       nextTitle,
