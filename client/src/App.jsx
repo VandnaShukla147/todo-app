@@ -41,7 +41,8 @@ export default function App() {
     const message =
       (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message.trim()) ||
       (typeof err === 'string' && err.trim()) ||
-      'Something went wrong. Please try again.';
+      (isApiError(err) ? getErrorMessage(err) : null) ||
+      getErrorMessage(err);
 
     setError(message);
   }, []);
