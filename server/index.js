@@ -20,33 +20,44 @@ const asyncHandler = (fn) => (req, res, next) =>
  * { error: { code, message, details? } }
  */
 const normalizeError = (err) => {
-  const status =
+  const candidateStatus =
     Number.isInteger(err?.status) ? err.status :
     Number.isInteger(err?.statusCode) ? err.statusCode :
     Number.isInteger(err?.httpStatus) ? err.httpStatus :
     500;
+  const status = candidateStatus >= 400 && candidateStatus <= 599 ? candidateStatus : 500;
 
-  const code =
-    typeof err?.code === 'string' && err.code.trim() ? err.code :
-    status === 404 ? 'NOT_FOUND' :
-    status === 400 ? 'BAD_REQUEST' :
-    status === 401 ? 'UNAUTHORIZED' :
-    status === 403 ? 'FORBIDDEN' :
-    status === 409 ? 'CONFLICT' :
-    status === 422 ? 'UNPROCESSABLE_ENTITY' :
-    status >= 500 ? 'INTERNAL_SERVER_ERROR' :
-    'ERROR';
+  const standardCodes = new Set([
+    'NOT_FOUND',
+    'BAD_REQUEST',
+    'UNAUTHORIZED',
+    'FORBIDDEN',
+    'CONFLICT',
+    'UNPROCESSABLE_ENTITY',
+    'INTERNAL_SERVER_ERROR',
+  ]);
+  const code = standardCodes.has(err?.code)
+    ? err.code
+    : status === 404 ? 'NOT_FOUND'
+      : status === 400 ? 'BAD_REQUEST'
+        : status === 401 ? 'UNAUTHORIZED'
+          : status === 403 ? 'FORBIDDEN'
+            : status === 409 ? 'CONFLICT'
+              : status === 422 ? 'UNPROCESSABLE_ENTITY'
+                : status >= 500 ? 'INTERNAL_SERVER_ERROR'
+                  : 'ERROR';
 
-  const message =
-    typeof err?.message === 'string' && err.message.trim()
-      ? err.message
-      : status >= 500
-        ? 'Internal Server Error'
+  const message = status >= 500
+    ? 'Internal Server Error'
+    : err?.type === 'entity.parse.failed'
+      ? 'Invalid JSON request body'
+      : typeof err?.message === 'string' && err.message.trim()
+        ? err.message
         : 'Request failed';
 
-  const details = err?.details;
   const error = { code, message };
-  if (details !== undefined) error.details = details;
+  // Never expose exception details for server-side failures.
+  if (status < 500 && err?.details !== undefined) error.details = err.details;
 
   return { status, body: { error } };
 };
