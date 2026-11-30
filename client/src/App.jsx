@@ -111,11 +111,17 @@ export default function App() {
     } catch (e) {
       setApiError(e);
     } finally {
-      // Restore server truth after any reorder attempt.
-      await loadTodos();
+      // Refresh server truth without clearing a reorder error on a successful GET.
+      try {
+        const data = await fetchTodos(filters);
+        setTodos(data);
+      } catch (e) {
+        setApiError(e);
+      }
     }
   };
 
+  const canReorder = !filters.category && !filters.priority && !filters.search.trim();
   const categories = [...new Set(todos.map((t) => t.category).filter(Boolean))];
 
   return (
@@ -136,6 +142,7 @@ export default function App() {
         onDelete={handleDelete}
         onEdit={setEditingTodo}
         onReorder={handleReorder}
+        canReorder={canReorder}
       />
     </div>
   );
