@@ -179,6 +179,19 @@ test('POST /api/todos rejects a non-string category', async () => {
   }
 });
 
+test('GET /api/todos rejects repeated search parameters', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'GET', '/api/todos?search=one&search=two');
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+    assert.equal(res.json.error.details.fields.search, 'must be a string');
+  } finally {
+    server.close();
+  }
+});
+
 test('PUT /api/todos/reorder rejects duplicates', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
