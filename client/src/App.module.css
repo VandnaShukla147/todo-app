@@ -23,3 +23,43 @@ body {
   margin-bottom: 24px;
   color: #1a1a2e;
 }
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 0 0 16px 0;
+  border-radius: 10px;
+  background: #f8d7da;
+  border: 1px solid #f1aeb5;
+}
+
+.errorText {
+  flex: 1;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: #842029;
+}
+
+.errorDismiss {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #842029;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.errorDismiss:hover {
+  background: rgba(132, 32, 41, 0.12);
+}
+
+.errorDismiss:focus-visible {
+  outline: 2px solid rgba(132, 32, 41, 0.45);
+  outline-offset: 2px;
+}
