@@ -67,7 +67,9 @@ todo-app/
 │       ├── App.jsx             # Root component (state management)
 │       ├── App.module.css
 │       ├── api/
-│       │   └── todos.js        # API request functions
+│       │   ├── http.js         # Shared request + API error handling
+│       │   ├── todos.js        # Todo API functions
+│       │   └── __tests__/      # API client regression tests
 │       └── components/
 │           ├── TodoForm.jsx    # Add/edit form
 │           ├── TodoForm.module.css
@@ -75,6 +77,8 @@ todo-app/
 │           ├── TodoList.module.css
 │           ├── TodoItem.jsx    # Single todo item
 │           ├── TodoItem.module.css
+│           ├── ErrorBanner.jsx # Shared API error display
+│           ├── ErrorBanner.module.css
 │           ├── FilterBar.jsx   # Search & filter bar
 │           └── FilterBar.module.css
 │
@@ -467,10 +471,34 @@ Example: adding a `due_date` field.
 
 - Functional components with React Hooks
 - CSS Modules (`*.module.css`) with class names accessed via `styles.className`
-- API requests centralized in `client/src/api/todos.js`
+- Todo API functions in `client/src/api/todos.js`; shared request and error handling in `client/src/api/http.js`
+- Drag-and-drop is enabled only when the full unfiltered todo list is displayed
 - Backend routes organized under `server/routes/`
 
 ---
+
+## Testing
+
+Run the frontend API regression tests:
+
+```bash
+cd client
+npm test
+```
+
+Run the backend validation and reorder route tests:
+
+```bash
+cd server
+npm test
+```
+
+Build the frontend to verify the production bundle:
+
+```bash
+cd client
+npm run build
+```
 
 ## Command Reference
 
