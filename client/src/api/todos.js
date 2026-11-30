@@ -1,5 +1,26 @@
 const BASE = '/api/todos';
 
+async function safeJson(res) {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function parseJsonOrThrow(res) {
+  const data = await safeJson(res);
+
+  if (!res.ok) {
+    const message =
+      (data && typeof data === 'object' && typeof data.error === 'string' && data.error) ||
+      `Request failed with status ${res.status}`;
+    throw new Error(message);
+  }
+
+  return data;
+}
+
 export async function fetchTodos(filters = {}) {
   const params = new URLSearchParams();
   if (filters.category) params.set('category', filters.category);
@@ -8,7 +29,7 @@ export async function fetchTodos(filters = {}) {
 
   const query = params.toString();
   const res = await fetch(`${BASE}${query ? `?${query}` : ''}`);
-  return res.json();
+  return parseJsonOrThrow(res);
 }
 
 export async function createTodo(data) {
@@ -17,7 +38,7 @@ export async function createTodo(data) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  return res.json();
+  return parseJsonOrThrow(res);
 }
 
 export async function updateTodo(id, data) {
@@ -26,12 +47,12 @@ export async function updateTodo(id, data) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  return res.json();
+  return parseJsonOrThrow(res);
 }
 
 export async function deleteTodo(id) {
   const res = await fetch(`${BASE}/${id}`, { method: 'DELETE' });
-  return res.json();
+  return parseJsonOrThrow(res);
 }
 
 export async function reorderTodos(orderedIds) {
@@ -40,5 +61,5 @@ export async function reorderTodos(orderedIds) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ orderedIds }),
   });
-  return res.json();
+  return parseJsonOrThrow(res);
 }
