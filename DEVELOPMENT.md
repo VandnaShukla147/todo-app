@@ -152,6 +152,26 @@ npm run preview   # Preview the production build
 
 Base URL: `http://localhost:3001`
 
+### Standard API errors
+
+All API errors use the same response shape:
+
+```json
+{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Invalid request",
+    "details": {
+      "fields": {
+        "title": "is required and must be a non-empty string"
+      }
+    }
+  }
+}
+```
+
+The `details` field is optional. Validation errors return `400 BAD_REQUEST`, missing resources return `404 NOT_FOUND`, and reorder conflicts return `409 CONFLICT`. Unexpected server errors return a generic `500 INTERNAL_SERVER_ERROR` message; internal exception details are logged server-side.
+
 ### GET /api/todos
 
 Retrieve all todos with optional filtering.
@@ -235,7 +255,17 @@ Create a new todo.
 **Error Response:** `400 Bad Request`
 
 ```json
-{ "error": "Title is required" }
+{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Invalid request",
+    "details": {
+      "fields": {
+        "title": "is required and must be a non-empty string"
+      }
+    }
+  }
+}
 ```
 
 ---
@@ -267,7 +297,12 @@ Update a specific todo.
 **Error Response:** `404 Not Found`
 
 ```json
-{ "error": "Todo not found" }
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Todo not found"
+  }
+}
 ```
 
 ---
@@ -285,7 +320,7 @@ curl -X DELETE http://localhost:3001/api/todos/1
 **Response:** `200 OK`
 
 ```json
-{ "message": "Todo deleted" }
+{ "success": true }
 ```
 
 **Error Response:** `404 Not Found`
@@ -304,15 +339,19 @@ Batch update sort order (called after drag-and-drop).
 }
 ```
 
-The array index becomes the new `sort_order` value for each ID.
+The array index becomes the new `sort_order` value for each ID. The request must contain every existing todo ID exactly once. Duplicate or malformed IDs return `400 BAD_REQUEST`; unknown or missing IDs return `409 CONFLICT` with details. When search or filters are active, drag-and-drop is disabled because the visible list is only a subset of all todos.
 
 **Response:** `200 OK`
 
 ```json
-{ "message": "Reordered" }
+{
+  "success": true,
+  "todos": [],
+  "orderedIds": [3, 1, 4, 2]
+}
 ```
 
-> This endpoint uses a database transaction to ensure atomicity.
+> The update runs in a database transaction to ensure atomicity.
 
 ---
 
@@ -443,6 +482,8 @@ Example: adding a `due_date` field.
 | `npm run dev` | client/ | Start frontend dev server (port 5173) |
 | `npm run build` | client/ | Production build |
 | `npm run preview` | client/ | Preview production build |
+| `npm test` | client/ | Run frontend API tests |
+| `npm test` | server/ | Run backend route tests |
 | `Ctrl + C` | Terminal | Stop the running server |
 | `lsof -ti :3001 \| xargs kill` | Any | Force-kill backend |
 | `lsof -ti :5173 \| xargs kill` | Any | Force-kill frontend |
