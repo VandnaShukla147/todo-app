@@ -154,6 +154,11 @@ router.get(
   '/',
   asyncSafe((req, res) => {
     const category = normalizeCategory(req.query.category);
+    if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+        fields: { search: 'must be a string' },
+      });
+    }
     const search = normalizeString(req.query.search);
 
     let priority;
@@ -297,11 +302,12 @@ router.put(
 
     let priority = existing.priority;
     if (body.priority !== undefined) {
-      priority = normalizePriority(body.priority);
-      if (priority === undefined) {
-        // empty after trim means "clear" is not supported; treat as invalid to avoid storing NULL/undefined
-        throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { priority: 'must be non-empty' } });
+      if (typeof body.priority !== 'string' || !body.priority.trim()) {
+        throw makeError('VALIDATION_ERROR', 'Invalid request', {
+          fields: { priority: 'must be one of: low, medium, high' },
+        });
       }
+      priority = normalizePriority(body.priority);
       validatePriority(priority, 'priority');
     }
 
