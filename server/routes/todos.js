@@ -1,70 +1,27 @@
 const express = require('express');
 const db = require('../db');
-const ApiError = require('../utils/ApiError');
+const { badRequest, notFound } = require('../lib/errors');
+const {
+  normalizeString,
+  normalizePriority,
+  validatePriorityIfPresent,
+  requireNonEmptyTitle,
+  validateTitleIfPresent,
+  validateCompletedIfPresent,
+  parseTodoId,
+  validateOrderedIds,
+} = require('../lib/validation');
 
 const router = express.Router();
-
-const ALLOWED_PRIORITIES = new Set(['low', 'medium', 'high']);
-
-function normalizeTrimmedString(value) {
-  if (value === undefined || value === null) return undefined;
-  return String(value).trim();
-}
-
-function normalizePriority(value) {
-  const trimmed = normalizeTrimmedString(value);
-  if (trimmed === undefined || trimmed === '') return undefined;
-  return trimmed.toLowerCase();
-}
-
-function assertValidPriority(priority) {
-  if (priority !== undefined && !ALLOWED_PRIORITIES.has(priority)) {
-    throw ApiError.badRequest('Invalid priority. Must be one of: low, medium, high');
-  }
-}
-
-function parsePositiveInt(value, fieldName) {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n <= 0) {
-    throw ApiError.badRequest(`${fieldName} must be a positive integer`);
-  }
-  return n;
-}
-
-function parseTodoIdParam(idParam) {
-  return parsePositiveInt(idParam, 'id');
-}
-
-function normalizeCompleted(value) {
-  if (value === undefined) return undefined;
-
-  if (typeof value === 'boolean') return value ? 1 : 0;
-
-  if (typeof value === 'number') {
-    if (value === 0 || value === 1) return value;
-    throw ApiError.badRequest('completed must be 0 or 1');
-  }
-
-  if (typeof value === 'string') {
-    const v = value.trim().toLowerCase();
-    if (v === 'true') return 1;
-    if (v === 'false') return 0;
-    if (v === '1') return 1;
-    if (v === '0') return 0;
-    throw ApiError.badRequest('completed must be a boolean or 0/1');
-  }
-
-  throw ApiError.badRequest('completed must be a boolean or 0/1');
-}
 
 // GET /api/todos - list with optional filters
 router.get('/', (req, res, next) => {
   try {
-    const category = normalizeTrimmedString(req.query.category);
+    const category = normalizeString(req.query.category);
     const priority = normalizePriority(req.query.priority);
-    const search = normalizeTrimmedString(req.query.search);
+    const search = normalizeString(req.query.search);
 
-    assertValidPriority(priority);
+    validatePriorityIfPresent(priority);
 
     let sql = 'SELECT * FROM todos WHERE 1=1';
     const params = [];
@@ -73,10 +30,12 @@ router.get('/', (req, res, next) => {
       sql += ' AND category = ?';
       params.push(category);
     }
+
     if (priority) {
       sql += ' AND priority = ?';
       params.push(priority);
     }
+
     if (search) {
       sql += ' AND title LIKE ?';
       params.push(`%${search}%`);
@@ -94,18 +53,11 @@ router.get('/', (req, res, next) => {
 // POST /api/todos - create
 router.post('/', (req, res, next) => {
   try {
-    const titleRaw = req.body?.title;
-    const categoryRaw = req.body?.category;
-    const priorityRaw = req.body?.priority;
+    const title = requireNonEmptyTitle(req.body?.title);
+    const category = normalizeString(req.body?.category) ?? '';
+    const priority = normalizePriority(req.body?.priority) ?? 'medium';
 
-    const title = normalizeTrimmedString(titleRaw);
-    if (!title) {
-      throw ApiError.badRequest('Title is required');
-    }
-
-    const category = normalizeTrimmedString(categoryRaw) ?? '';
-    const priority = normalizePriority(priorityRaw) ?? 'medium';
-    assertValidPriority(priority);
+    validatePriorityIfPresent(priority);
 
     const maxOrder = db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS max FROM todos').get();
     const sort_order = maxOrder.max + 1;
@@ -124,38 +76,23 @@ router.post('/', (req, res, next) => {
 // PUT /api/todos/reorder - batch update sort order
 router.put('/reorder', (req, res, next) => {
   try {
-    const { orderedIds } = req.body || {};
+    const orderedIds = validateOrderedIds(req.body?.orderedIds);
 
-    if (!Array.isArray(orderedIds)) {
-      throw ApiError.badRequest('orderedIds array is required');
-    }
-
-    const normalizedIds = orderedIds.map((id, idx) => {
-      try {
-        return parsePositiveInt(id, `orderedIds[${idx}]`);
-      } catch (e) {
-        throw e;
-      }
-    });
-
-    const uniqueCount = new Set(normalizedIds).size;
-    if (uniqueCount !== normalizedIds.length) {
-      throw ApiError.badRequest('orderedIds must contain unique ids');
-    }
-
-    const allTodos = db.prepare('SELECT id FROM todos').all();
+    const allTodos = db.prepare('SELECT id FROM todos ORDER BY id').all();
     const allIds = allTodos.map((t) => t.id);
+
     const allSet = new Set(allIds);
+    const orderedSet = new Set(orderedIds);
+
+    const missing = allIds.filter((id) => !orderedSet.has(id));
+    const extra = orderedIds.filter((id) => !allSet.has(id));
 
     // Full-set required policy: must contain exactly all ids in DB (no missing, no extras)
-    if (normalizedIds.length !== allIds.length) {
-      throw ApiError.badRequest('orderedIds must include all todo ids');
-    }
-
-    for (const id of normalizedIds) {
-      if (!allSet.has(id)) {
-        throw ApiError.badRequest(`Todo id does not exist: ${id}`);
-      }
+    if (missing.length > 0 || extra.length > 0) {
+      throw badRequest('orderedIds must include exactly all todo ids', {
+        code: 'VALIDATION_ERROR',
+        details: { missing, extra },
+      });
     }
 
     const update = db.prepare('UPDATE todos SET sort_order = ? WHERE id = ?');
@@ -165,7 +102,7 @@ router.put('/reorder', (req, res, next) => {
       });
     });
 
-    batchUpdate(normalizedIds);
+    batchUpdate(orderedIds);
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -175,42 +112,32 @@ router.put('/reorder', (req, res, next) => {
 // PUT /api/todos/:id - update
 router.put('/:id', (req, res, next) => {
   try {
-    const id = parseTodoIdParam(req.params.id);
-    const { title, completed, category, priority } = req.body || {};
+    const id = parseTodoId(req.params.id);
+    if (!id) {
+      throw badRequest('Invalid id', { code: 'VALIDATION_ERROR' });
+    }
 
     const existing = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
     if (!existing) {
-      throw ApiError.notFound('Todo not found');
+      throw notFound('Todo not found', { code: 'NOT_FOUND' });
     }
 
-    let nextTitle = existing.title;
-    if (title !== undefined) {
-      const trimmedTitle = normalizeTrimmedString(title);
-      if (!trimmedTitle) {
-        throw ApiError.badRequest('Title is required');
-      }
-      nextTitle = trimmedTitle;
-    }
+    const { title, completed, category, priority } = req.body || {};
 
-    let nextCategory = existing.category;
-    if (category !== undefined) {
-      nextCategory = normalizeTrimmedString(category) ?? '';
-    }
+    validateTitleIfPresent(title);
+    validateCompletedIfPresent(completed);
+
+    const nextTitle = title !== undefined ? requireNonEmptyTitle(title) : existing.title;
+    const nextCategory = category !== undefined ? normalizeString(category) ?? '' : existing.category;
 
     let nextPriority = existing.priority;
     if (priority !== undefined) {
       const normalized = normalizePriority(priority);
-      if (normalized === undefined) {
-        throw ApiError.badRequest('Invalid priority. Must be one of: low, medium, high');
-      }
-      assertValidPriority(normalized);
-      nextPriority = normalized;
+      validatePriorityIfPresent(normalized);
+      nextPriority = normalized ?? existing.priority;
     }
 
-    let nextCompleted = existing.completed;
-    if (completed !== undefined) {
-      nextCompleted = normalizeCompleted(completed);
-    }
+    const nextCompleted = completed !== undefined ? completed : existing.completed;
 
     db.prepare('UPDATE todos SET title = ?, completed = ?, category = ?, priority = ? WHERE id = ?').run(
       nextTitle,
@@ -230,11 +157,14 @@ router.put('/:id', (req, res, next) => {
 // DELETE /api/todos/:id - delete
 router.delete('/:id', (req, res, next) => {
   try {
-    const id = parseTodoIdParam(req.params.id);
+    const id = parseTodoId(req.params.id);
+    if (!id) {
+      throw badRequest('Invalid id', { code: 'VALIDATION_ERROR' });
+    }
 
     const existing = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
     if (!existing) {
-      throw ApiError.notFound('Todo not found');
+      throw notFound('Todo not found', { code: 'NOT_FOUND' });
     }
 
     db.prepare('DELETE FROM todos WHERE id = ?').run(id);
