@@ -1,69 +1,42 @@
 const express = require('express');
 const db = require('../db');
-const { validate, normalize, httpError } = require('../lib/validation');
+const {
+  httpError,
+  normalizeTitle,
+  normalizeCategory,
+  normalizePriority,
+  normalizeCompleted,
+  parsePositiveInt,
+  validateOrderedIds,
+} = require('../lib/validation');
 
 const router = express.Router();
 
 /**
- * Ensure id param is a positive integer.
+ * GET /api/todos - list with optional filters
  */
-function parseIdParam(req) {
-  const raw = req.params.id;
-  const id = Number.parseInt(String(raw), 10);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw httpError(400, 'Invalid id');
-  }
-  return id;
-}
-
-function normalizePriority(priority) {
-  if (priority === undefined || priority === null || priority === '') return undefined;
-  const p = String(priority).trim().toLowerCase();
-  if (!['low', 'medium', 'high'].includes(p)) {
-    throw httpError(400, 'Invalid priority');
-  }
-  return p;
-}
-
-function normalizeCategory(category) {
-  if (category === undefined || category === null || category === '') return undefined;
-  return String(category).trim();
-}
-
-function parseCompletedStrict(completed) {
-  if (completed === undefined) return undefined;
-  if (completed === true) return 1;
-  if (completed === false) return 0;
-  if (completed === 1) return 1;
-  if (completed === 0) return 0;
-  if (completed === '1') return 1;
-  if (completed === '0') return 0;
-
-  throw httpError(400, 'Invalid completed');
-}
-
-// GET /api/todos - list with optional filters
 router.get('/', (req, res, next) => {
-  const { category, priority, search } = req.query;
-
-  let sql = 'SELECT * FROM todos WHERE 1=1';
-  const params = [];
-
   try {
-    const normalizedCategory = normalizeCategory(category);
-    const normalizedPriority = normalizePriority(priority);
+    const category = normalizeCategory(req.query.category);
+    const priority = normalizePriority(req.query.priority);
+    const searchRaw = req.query.search;
 
-    if (normalizedCategory) {
+    let sql = 'SELECT * FROM todos WHERE 1=1';
+    const params = [];
+
+    if (category !== undefined) {
       sql += ' AND category = ?';
-      params.push(normalizedCategory);
+      params.push(category);
     }
-    if (normalizedPriority) {
+
+    if (priority !== undefined) {
       sql += ' AND priority = ?';
-      params.push(normalizedPriority);
+      params.push(priority);
     }
-    if (search) {
+
+    if (searchRaw !== undefined && searchRaw !== null && String(searchRaw).trim() !== '') {
       sql += ' AND title LIKE ?';
-      params.push(`%${String(search)}%`);
+      params.push(`%${String(searchRaw)}%`);
     }
 
     sql += ' ORDER BY sort_order ASC, created_at DESC';
@@ -80,15 +53,20 @@ router.get('/', (req, res, next) => {
  */
 router.post('/', (req, res, next) => {
   try {
-    const body = normalize.todoCreate(req.body);
-    validate.todoCreate(body);
+    const title = normalizeTitle(req.body?.title);
+    if (title === undefined || title === null || title === '') {
+      throw httpError(400, 'Title is required');
+    }
+
+    const category = normalizeCategory(req.body?.category);
+    const priority = normalizePriority(req.body?.priority);
 
     const maxOrder = db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS max FROM todos').get();
-    const sort_order = maxOrder.max + 1;
+    const sort_order = Number(maxOrder?.max || 0) + 1;
 
-    const result = db.prepare(
-      'INSERT INTO todos (title, category, priority, sort_order) VALUES (?, ?, ?, ?)'
-    ).run(body.title, body.category, body.priority, sort_order);
+    const result = db
+      .prepare('INSERT INTO todos (title, category, priority, sort_order) VALUES (?, ?, ?, ?)')
+      .run(title, category, priority, sort_order);
 
     const todo = db.prepare('SELECT * FROM todos WHERE id = ?').get(result.lastInsertRowid);
     res.status(201).json(todo);
@@ -103,23 +81,16 @@ router.post('/', (req, res, next) => {
  */
 router.put('/reorder', (req, res, next) => {
   try {
-    const { orderedIds } = req.body;
+    const { orderedIds } = req.body || {};
+    validateOrderedIds(orderedIds);
 
-    if (!Array.isArray(orderedIds)) {
-      throw httpError(400, 'orderedIds array is required');
-    }
+    const existingIds = db
+      .prepare('SELECT id FROM todos ORDER BY id ASC')
+      .all()
+      .map((r) => r.id);
 
-    const ids = orderedIds.map((v) => Number.parseInt(String(v), 10));
-    if (!ids.every((id) => Number.isInteger(id) && id > 0)) {
-      throw httpError(400, 'orderedIds must be positive integers');
-    }
+    const ids = orderedIds.map((v) => parsePositiveInt(v, 'orderedIds'));
 
-    const unique = new Set(ids);
-    if (unique.size !== ids.length) {
-      throw httpError(400, 'orderedIds must be unique');
-    }
-
-    const existingIds = db.prepare('SELECT id FROM todos ORDER BY id ASC').all().map((r) => r.id);
     if (existingIds.length !== ids.length) {
       throw httpError(400, 'orderedIds must include all todo ids');
     }
@@ -132,13 +103,15 @@ router.put('/reorder', (req, res, next) => {
     }
 
     const update = db.prepare('UPDATE todos SET sort_order = ? WHERE id = ?');
-    const batchUpdate = db.transaction((ordered) => {
+
+    const apply = db.transaction((ordered) => {
       ordered.forEach((id, index) => {
         update.run(index, id);
       });
     });
 
-    batchUpdate(ids);
+    apply(ids);
+
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -150,20 +123,26 @@ router.put('/reorder', (req, res, next) => {
  */
 router.put('/:id', (req, res, next) => {
   try {
-    const id = parseIdParam(req);
+    const id = parsePositiveInt(req.params.id, 'id');
 
     const existing = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
     if (!existing) {
       throw httpError(404, 'Todo not found');
     }
 
-    const body = normalize.todoUpdate({ ...existing, ...req.body });
-    validate.todoUpdate(body);
+    const hasTitle = Object.prototype.hasOwnProperty.call(req.body || {}, 'title');
+    const hasCompleted = Object.prototype.hasOwnProperty.call(req.body || {}, 'completed');
+    const hasCategory = Object.prototype.hasOwnProperty.call(req.body || {}, 'category');
+    const hasPriority = Object.prototype.hasOwnProperty.call(req.body || {}, 'priority');
 
-    const nextTitle = body.title;
-    const nextCompleted = parseCompletedStrict(body.completed);
-    const nextCategory = normalizeCategory(body.category);
-    const nextPriority = normalizePriority(body.priority);
+    const nextTitle = hasTitle ? normalizeTitle(req.body.title) : existing.title;
+    if (hasTitle && (!nextTitle || String(nextTitle).trim() === '')) {
+      throw httpError(400, 'Title cannot be empty');
+    }
+
+    const nextCompleted = hasCompleted ? normalizeCompleted(req.body.completed) : existing.completed;
+    const nextCategory = hasCategory ? normalizeCategory(req.body.category) : existing.category;
+    const nextPriority = hasPriority ? normalizePriority(req.body.priority) : existing.priority;
 
     db.prepare(
       'UPDATE todos SET title = ?, completed = ?, category = ?, priority = ? WHERE id = ?'
@@ -181,7 +160,7 @@ router.put('/:id', (req, res, next) => {
  */
 router.delete('/:id', (req, res, next) => {
   try {
-    const id = parseIdParam(req);
+    const id = parsePositiveInt(req.params.id, 'id');
 
     const existing = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
     if (!existing) {
