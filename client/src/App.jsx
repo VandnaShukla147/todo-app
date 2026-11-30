@@ -33,20 +33,24 @@ export default function App() {
   const [todos, setTodos] = useState([]);
   const [filters, setFilters] = useState({ category: '', priority: '', search: '' });
   const [editingTodo, setEditingTodo] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
 
-  const dismissError = useCallback(() => setError(''), []);
+  const dismissError = useCallback(() => setError(null), []);
 
-  const setApiError = useCallback((e) => {
-    if (isApiError(e)) setError(getErrorMessage(e));
-    else setError('Something went wrong. Please try again.');
+  const setApiError = useCallback((err) => {
+    const message =
+      (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message.trim()) ||
+      (typeof err === 'string' && err.trim()) ||
+      'Something went wrong. Please try again.';
+
+    setError(message);
   }, []);
 
   const loadTodos = useCallback(async () => {
     try {
       const data = await fetchTodos(filters);
       setTodos(data);
-      setError('');
+      setError(null);
     } catch (e) {
       setApiError(e);
     }
@@ -59,11 +63,10 @@ export default function App() {
   const handleCreate = async (data) => {
     try {
       await createTodo(data);
-      setError('');
+      setError(null);
       await loadTodos();
     } catch (e) {
       setApiError(e);
-      await loadTodos();
     }
   };
 
@@ -71,45 +74,42 @@ export default function App() {
     try {
       await updateTodo(id, data);
       setEditingTodo(null);
-      setError('');
+      setError(null);
       await loadTodos();
     } catch (e) {
       // Don't clear edit mode on failure; allow user to retry or cancel.
       setApiError(e);
-      await loadTodos();
     }
   };
 
   const handleDelete = async (id) => {
     try {
       await deleteTodo(id);
-      setError('');
+      setError(null);
       await loadTodos();
     } catch (e) {
       setApiError(e);
-      await loadTodos();
     }
   };
 
   const handleToggle = async (todo) => {
     try {
       await updateTodo(todo.id, { completed: !todo.completed });
-      setError('');
+      setError(null);
       await loadTodos();
     } catch (e) {
       setApiError(e);
-      await loadTodos();
     }
   };
 
   const handleReorder = async (orderedIds) => {
     try {
       await reorderTodos(orderedIds);
-      setError('');
-      await loadTodos();
+      setError(null);
     } catch (e) {
       setApiError(e);
-      // Restore server truth on reorder failure.
+    } finally {
+      // Restore server truth after any reorder attempt.
       await loadTodos();
     }
   };
@@ -122,17 +122,15 @@ export default function App() {
 
       {error ? (
         <div role="alert" aria-live="polite" className={styles.errorBanner}>
-          <div className={styles.errorBannerContent}>
-            <span className={styles.errorBannerMessage}>{error}</span>
-            <button
-              type="button"
-              className={styles.errorBannerDismiss}
-              onClick={dismissError}
-              aria-label="Dismiss error"
-            >
-              ×
-            </button>
-          </div>
+          <span className={styles.errorText}>{String(error)}</span>
+          <button
+            type="button"
+            className={styles.errorDismiss}
+            onClick={dismissError}
+            aria-label="Dismiss error"
+          >
+            ×
+          </button>
         </div>
       ) : null}
 
