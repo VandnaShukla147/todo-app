@@ -16,6 +16,8 @@ const asyncHandler = (fn) => (req, res, next) =>
 
 /**
  * Normalize various error shapes into a consistent API response.
+ * Standard schema:
+ * { error: { code, message, details? } }
  */
 const normalizeError = (err) => {
   const status =
@@ -51,8 +53,11 @@ const normalizeError = (err) => {
 
 app.use('/api/todos', todosRouter);
 
-// 404 handler for /api routes
-app.use('/api', (req, res) => {
+/**
+ * 404 handler after routes (E1).
+ * Returns JSON standard error schema.
+ */
+app.use((req, res) => {
   res.status(404).json({
     error: {
       code: 'NOT_FOUND',
@@ -62,7 +67,10 @@ app.use('/api', (req, res) => {
   });
 });
 
-// Centralized error responder (E1)
+/**
+ * Express error-handling middleware (E1) for unexpected exceptions.
+ * Responds with 500 and standard error schema { error: { code, message } }.
+ */
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
 
