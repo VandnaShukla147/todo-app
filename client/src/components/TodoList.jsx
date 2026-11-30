@@ -2,12 +2,13 @@ import { useRef } from 'react';
 import TodoItem from './TodoItem';
 import styles from './TodoList.module.css';
 
-export default function TodoList({ todos, onToggle, onDelete, onEdit, onReorder }) {
+export default function TodoList({ todos, onToggle, onDelete, onEdit, onReorder, canReorder = true }) {
   const dragItem = useRef(null);
   const dragOverItem = useRef(null);
 
   const handleDragStart = (index) => {
     dragItem.current = index;
+    dragOverItem.current = null;
   };
 
   const handleDragEnter = (index) => {
@@ -15,16 +16,16 @@ export default function TodoList({ todos, onToggle, onDelete, onEdit, onReorder 
   };
 
   const handleDragEnd = () => {
-    if (dragItem.current === null || dragOverItem.current === null) return;
-    if (dragItem.current === dragOverItem.current) return;
-
-    const reordered = [...todos];
-    const [removed] = reordered.splice(dragItem.current, 1);
-    reordered.splice(dragOverItem.current, 0, removed);
-
+    const from = dragItem.current;
+    const to = dragOverItem.current;
     dragItem.current = null;
     dragOverItem.current = null;
 
+    if (!canReorder || from === null || to === null || from === to) return;
+
+    const reordered = [...todos];
+    const [removed] = reordered.splice(from, 1);
+    reordered.splice(to, 0, removed);
     onReorder(reordered.map((t) => t.id));
   };
 
@@ -34,6 +35,9 @@ export default function TodoList({ todos, onToggle, onDelete, onEdit, onReorder 
 
   return (
     <div className={styles.list}>
+      {!canReorder && (
+        <p className={styles.reorderHint}>Clear search and filters to reorder all todos.</p>
+      )}
       {todos.map((todo, index) => (
         <TodoItem
           key={todo.id}
@@ -41,12 +45,13 @@ export default function TodoList({ todos, onToggle, onDelete, onEdit, onReorder 
           onToggle={onToggle}
           onDelete={onDelete}
           onEdit={onEdit}
-          dragHandlers={{
+          draggable={canReorder}
+          dragHandlers={canReorder ? {
             onDragStart: () => handleDragStart(index),
             onDragEnter: () => handleDragEnter(index),
             onDragEnd: handleDragEnd,
             onDragOver: (e) => e.preventDefault(),
-          }}
+          } : undefined}
         />
       ))}
     </div>
