@@ -97,12 +97,13 @@ function createAppWithInMemoryDb() {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
   });
   app.use((err, req, res, next) => {
-    if (err instanceof HttpError) {
-      const payload = { error: { code: err.code, message: err.message } };
-      if (err.details !== undefined) payload.error.details = err.details;
-      return res.status(err.status).json(payload);
-    }
-    res.status(500).json({ error: { code: 'INTERNAL', message: 'Internal server error' } });
+    const status = Number.isInteger(err.status) ? err.status : 500;
+    res.status(status).json({
+      error: {
+        code: status === 400 ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
+        message: status >= 500 ? 'Internal server error' : 'Invalid request',
+      },
+    });
   });
 
   return { app, db };
