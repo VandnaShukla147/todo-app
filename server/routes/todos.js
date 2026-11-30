@@ -4,10 +4,11 @@ const db = require('../db');
 const router = express.Router();
 
 class HttpError extends Error {
-  constructor(status, message, details) {
+  constructor(status, code, message, details) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
+    this.code = code;
     if (details !== undefined) this.details = details;
   }
 }
@@ -21,12 +22,29 @@ function toTrimmedString(value) {
   return trimmed.length ? trimmed : undefined;
 }
 
-function normalizePriority(value) {
+function buildFieldError(fields) {
+  return { fields };
+}
+
+function assertPlainObject(body) {
+  if (body === undefined || body === null) return {};
+  if (!isPlainObject(body)) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Request body must be an object', buildFieldError({ body: 'must be an object' }));
+  }
+  return body;
+}
+
+function normalizePriority(value, fieldName = 'priority') {
   const str = toTrimmedString(value);
   if (!str) return undefined;
   const normalized = str.toLowerCase();
   if (!VALID_PRIORITIES.has(normalized)) {
-    throw new HttpError(400, 'Invalid priority', { allowed: Array.from(VALID_PRIORITIES) });
+    throw new HttpError(
+      400,
+      'VALIDATION_ERROR',
+      'Invalid request',
+      buildFieldError({ [fieldName]: `must be one of: ${Array.from(VALID_PRIORITIES).join(', ')}` })
+    );
   }
   return normalized;
 }
@@ -34,25 +52,38 @@ function normalizePriority(value) {
 function parseIdParam(value) {
   const n = Number.parseInt(value, 10);
   if (!Number.isInteger(n) || n <= 0) {
-    throw new HttpError(400, 'Invalid id');
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ id: 'must be a positive integer' }));
   }
   return n;
 }
 
 function normalizeCompleted(value) {
+  // Explicit acceptance only:
+  // - boolean true/false
+  // - number 0/1
+  // - string "0"/"1" (common from forms)
   if (value === undefined) return undefined;
+
   if (typeof value === 'boolean') return value ? 1 : 0;
+
   if (typeof value === 'number') {
     if (value === 0 || value === 1) return value;
-    throw new HttpError(400, 'Invalid completed value');
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ completed: 'must be 0 or 1' }));
   }
+
   if (typeof value === 'string') {
-    const v = value.trim().toLowerCase();
-    if (v === 'true' || v === '1') return 1;
-    if (v === 'false' || v === '0') return 0;
-    throw new HttpError(400, 'Invalid completed value');
+    const v = value.trim();
+    if (v === '0') return 0;
+    if (v === '1') return 1;
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ completed: 'must be "0" or "1"' }));
   }
-  throw new HttpError(400, 'Invalid completed value');
+
+  throw new HttpError(
+    400,
+    'VALIDATION_ERROR',
+    'Invalid request',
+    buildFieldError({ completed: 'must be a boolean or 0/1' })
+  );
 }
 
 function isPlainObject(val) {
@@ -60,33 +91,68 @@ function isPlainObject(val) {
 }
 
 function validateAllowedFields(body, allowed) {
-  if (!isPlainObject(body)) {
-    throw new HttpError(400, 'Request body must be an object');
-  }
-  const unknown = Object.keys(body).filter((k) => !allowed.includes(k));
+  const obj = assertPlainObject(body);
+  const unknown = Object.keys(obj).filter((k) => !allowed.includes(k));
   if (unknown.length) {
-    throw new HttpError(400, 'Unknown fields in request body', { unknown });
+    const fields = {};
+    unknown.forEach((k) => {
+      fields[k] = 'unknown field';
+    });
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError(fields));
   }
 }
 
 function getTodoOr404(id) {
   const todo = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
-  if (!todo) throw new HttpError(404, 'Todo not found');
+  if (!todo) throw new HttpError(404, 'NOT_FOUND', 'Todo not found');
   return todo;
 }
 
+function sendError(res, err) {
+  const status = err instanceof HttpError && Number.isInteger(err.status) ? err.status : 500;
+  const code =
+    err instanceof HttpError && typeof err.code === 'string'
+      ? err.code
+      : status === 500
+        ? 'INTERNAL_ERROR'
+        : 'ERROR';
+  const message =
+    err instanceof HttpError && typeof err.message === 'string' && err.message.length
+      ? err.message
+      : status === 500
+        ? 'Internal Server Error'
+        : 'Error';
+
+  const payload = { error: { code, message } };
+  if (err instanceof HttpError && err.details !== undefined) {
+    payload.error.details = err.details;
+  }
+  res.status(status).json(payload);
+}
+
+function asyncSafe(handler) {
+  return (req, res) => {
+    try {
+      handler(req, res);
+    } catch (err) {
+      sendError(res, err);
+    }
+  };
+}
+
 // GET /api/todos - list with optional filters
-router.get('/', (req, res, next) => {
-  try {
+router.get(
+  '/',
+  asyncSafe((req, res) => {
     const category = toTrimmedString(req.query.category);
     const search = toTrimmedString(req.query.search);
 
     let priority;
     if (req.query.priority !== undefined) {
       if (typeof req.query.priority !== 'string') {
-        throw new HttpError(400, 'Invalid priority');
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ priority: 'must be a string' }));
       }
-      priority = normalizePriority(req.query.priority);
+      priority = normalizePriority(req.query.priority, 'priority');
     }
 
     let sql = 'SELECT * FROM todos WHERE 1=1';
@@ -109,27 +175,27 @@ router.get('/', (req, res, next) => {
 
     const todos = db.prepare(sql).all(...params);
     res.json(todos);
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
 // POST /api/todos - create
-router.post('/', (req, res, next) => {
-  try {
+router.post(
+  '/',
+  asyncSafe((req, res) => {
     validateAllowedFields(req.body, ['title', 'category', 'priority']);
+    const body = assertPlainObject(req.body);
 
-    const rawTitle = req.body.title;
+    const rawTitle = body.title;
     if (typeof rawTitle !== 'string') {
-      throw new HttpError(400, 'Title is required');
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ title: 'is required and must be a string' }));
     }
     const title = rawTitle.trim();
     if (!title) {
-      throw new HttpError(400, 'Title is required');
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ title: 'must be non-empty' }));
     }
 
-    const category = toTrimmedString(req.body.category) ?? '';
-    const priority = req.body.priority === undefined ? 'medium' : normalizePriority(req.body.priority);
+    const category = toTrimmedString(body.category) ?? '';
+    const priority = body.priority === undefined ? 'medium' : normalizePriority(body.priority, 'priority');
 
     const maxOrder = db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS max FROM todos').get();
     const sort_order = maxOrder.max + 1;
@@ -140,44 +206,63 @@ router.post('/', (req, res, next) => {
 
     const todo = db.prepare('SELECT * FROM todos WHERE id = ?').get(result.lastInsertRowid);
     res.status(201).json(todo);
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
 // PUT /api/todos/reorder - batch update sort order
-router.put('/reorder', (req, res, next) => {
-  try {
+router.put(
+  '/reorder',
+  asyncSafe((req, res) => {
     validateAllowedFields(req.body, ['orderedIds']);
+    const body = assertPlainObject(req.body);
 
-    const { orderedIds } = req.body;
+    const { orderedIds } = body;
 
     if (!Array.isArray(orderedIds)) {
-      throw new HttpError(400, 'orderedIds array is required');
+      throw new HttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Invalid request',
+        buildFieldError({ orderedIds: 'is required and must be an array of ids' })
+      );
     }
 
-    const parsedIds = orderedIds.map((id) => {
+    const parsedIds = orderedIds.map((id, index) => {
       const n = typeof id === 'string' ? Number.parseInt(id, 10) : id;
-      if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, 'orderedIds must be positive integers');
+      if (!Number.isInteger(n) || n <= 0) {
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Invalid request',
+          buildFieldError({ orderedIds: `element at index ${index} must be a positive integer` })
+        );
+      }
       return n;
     });
 
     const unique = new Set(parsedIds);
     if (unique.size !== parsedIds.length) {
-      throw new HttpError(400, 'orderedIds must be unique');
+      throw new HttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Invalid request',
+        buildFieldError({ orderedIds: 'must not contain duplicates' })
+      );
     }
 
     const currentRows = db.prepare('SELECT id FROM todos').all();
     const currentIds = currentRows.map((r) => r.id);
     const currentSet = new Set(currentIds);
 
-    const missing = currentIds.filter((id) => !unique.has(id));
-    const extra = parsedIds.filter((id) => !currentSet.has(id));
+    const unknownIds = parsedIds.filter((id) => !currentSet.has(id));
+    if (unknownIds.length) {
+      throw new HttpError(404, 'NOT_FOUND', 'Todo not found', { unknownIds });
+    }
 
-    if (missing.length || extra.length || parsedIds.length !== currentIds.length) {
-      throw new HttpError(409, 'orderedIds must include all and only existing todo ids', {
-        missing,
-        extra,
+    const missingIds = currentIds.filter((id) => !unique.has(id));
+    if (missingIds.length || parsedIds.length !== currentIds.length) {
+      throw new HttpError(409, 'CONFLICT', 'orderedIds must include all existing todo ids', {
+        missingIds,
         expectedCount: currentIds.length,
         receivedCount: parsedIds.length,
       });
@@ -191,36 +276,39 @@ router.put('/reorder', (req, res, next) => {
     });
 
     batchUpdate(parsedIds);
-    res.json({ success: true });
-  } catch (err) {
-    next(err);
-  }
-});
+
+    const todos = db.prepare('SELECT * FROM todos ORDER BY sort_order ASC, created_at DESC').all();
+    res.json({ success: true, todos, orderedIds: parsedIds });
+  })
+);
 
 // PUT /api/todos/:id - update
-router.put('/:id', (req, res, next) => {
-  try {
+router.put(
+  '/:id',
+  asyncSafe((req, res) => {
     validateAllowedFields(req.body, ['title', 'completed', 'category', 'priority']);
+    const body = assertPlainObject(req.body);
 
     const id = parseIdParam(req.params.id);
     const existing = getTodoOr404(id);
 
     let title = existing.title;
-    if (req.body.title !== undefined) {
-      if (typeof req.body.title !== 'string') {
-        throw new HttpError(400, 'Invalid title');
+    if (body.title !== undefined) {
+      if (typeof body.title !== 'string') {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ title: 'must be a string' }));
       }
-      const trimmed = req.body.title.trim();
-      if (!trimmed) throw new HttpError(400, 'Title must be non-empty');
+      const trimmed = body.title.trim();
+      if (!trimmed) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid request', buildFieldError({ title: 'must be non-empty' }));
+      }
       title = trimmed;
     }
 
-    const completed = req.body.completed !== undefined ? normalizeCompleted(req.body.completed) : existing.completed;
+    const completed = body.completed !== undefined ? normalizeCompleted(body.completed) : existing.completed;
 
-    const category =
-      req.body.category !== undefined ? (toTrimmedString(req.body.category) ?? '') : existing.category;
+    const category = body.category !== undefined ? (toTrimmedString(body.category) ?? '') : existing.category;
 
-    const priority = req.body.priority !== undefined ? normalizePriority(req.body.priority) : existing.priority;
+    const priority = body.priority !== undefined ? normalizePriority(body.priority, 'priority') : existing.priority;
 
     db.prepare('UPDATE todos SET title = ?, completed = ?, category = ?, priority = ? WHERE id = ?').run(
       title,
@@ -232,22 +320,19 @@ router.put('/:id', (req, res, next) => {
 
     const todo = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
     res.json(todo);
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
 // DELETE /api/todos/:id - delete
-router.delete('/:id', (req, res, next) => {
-  try {
+router.delete(
+  '/:id',
+  asyncSafe((req, res) => {
     const id = parseIdParam(req.params.id);
     getTodoOr404(id);
 
     db.prepare('DELETE FROM todos WHERE id = ?').run(id);
     res.json({ success: true });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
 module.exports = router;
