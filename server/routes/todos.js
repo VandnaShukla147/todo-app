@@ -123,8 +123,8 @@ function validateAllowedFields(body, allowed) {
 }
 
 function parseIdParam(value) {
-  const n = Number.parseInt(value, 10);
-  if (!Number.isInteger(n) || n <= 0) {
+  const n = typeof value === 'string' && /^\\d+$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(n) || n <= 0) {
     throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { id: 'must be a positive integer' } });
   }
   return n;
