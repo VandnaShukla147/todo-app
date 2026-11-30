@@ -69,8 +69,10 @@ function parseIdList(value, fieldName = 'orderedIds') {
   }
 
   const parsed = value.map((id, index) => {
-    const n = typeof id === 'string' ? Number.parseInt(id, 10) : id;
-    if (!Number.isInteger(n) || n <= 0) {
+    const n = typeof id === 'string'
+      ? (/^\d+$/.test(id.trim()) ? Number(id.trim()) : NaN)
+      : id;
+    if (!Number.isSafeInteger(n) || n <= 0) {
       throw makeError('VALIDATION_ERROR', 'Invalid request', {
         fields: { [fieldName]: `element at index ${index} must be a positive integer` },
       });
@@ -124,12 +126,15 @@ function asyncSafe(handler) {
       handler(req, res);
     } catch (err) {
       if (err && err.code === 'VALIDATION_ERROR') {
-        return sendError(res, 400, err.code, err.message || 'Invalid request', err.details);
+        return sendError(res, 400, 'BAD_REQUEST', err.message || 'Invalid request', err.details);
       }
       if (err && err.code === 'NOT_FOUND') {
-        return sendError(res, 404, err.code, err.message || 'Not found', err.details);
+        return sendError(res, 404, 'NOT_FOUND', err.message || 'Not found', err.details);
       }
-      return sendError(res, 500, 'INTERNAL_ERROR', 'Internal Server Error');
+      if (err && err.code === 'CONFLICT') {
+        return sendError(res, 409, 'CONFLICT', err.message || 'Conflict', err.details);
+      }
+      return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Internal Server Error');
     }
   };
 }
@@ -191,7 +196,12 @@ router.post(
     const category = normalizeString(body.category) ?? '';
 
     const priorityRaw = body.priority === undefined ? 'medium' : body.priority;
-    const priority = normalizePriority(priorityRaw) ?? 'medium';
+    if (typeof priorityRaw !== 'string' || !priorityRaw.trim()) {
+      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+        fields: { priority: 'must be one of: low, medium, high' },
+      });
+    }
+    const priority = normalizePriority(priorityRaw);
     validatePriority(priority, 'priority');
 
     const maxOrder = db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS max FROM todos').get();
@@ -221,14 +231,13 @@ router.put(
 
     const unknownIds = parsedIds.filter((id) => !currentSet.has(id));
     if (unknownIds.length) {
-      throw makeError('NOT_FOUND', 'Todo not found', { unknownIds });
+      throw makeError('CONFLICT', 'Reorder contains unknown todo ids', { unknownIds });
     }
 
     const parsedSet = new Set(parsedIds);
     const missingIds = currentIds.filter((id) => !parsedSet.has(id));
     if (missingIds.length || parsedIds.length !== currentIds.length) {
-      throw makeError('VALIDATION_ERROR', 'Invalid request', {
-        fields: { orderedIds: 'must include all existing todo ids' },
+      throw makeError('CONFLICT', 'Reorder must include every existing todo id exactly once', {
         missingIds,
         expectedCount: currentIds.length,
         receivedCount: parsedIds.length,
