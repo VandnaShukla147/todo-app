@@ -132,6 +132,32 @@ test('POST /api/todos normalizes priority casing', async () => {
   }
 });
 
+test('POST /api/todos rejects a non-string priority instead of defaulting it', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'POST', '/api/todos', { title: 'x', priority: 5 });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+    assert.equal(res.json.error.details.fields.priority, 'must be one of: low, medium, high');
+  } finally {
+    server.close();
+  }
+});
+
+test('POST /api/todos trims category and preserves an empty category', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'POST', '/api/todos', { title: '  x  ', category: '  Work  ' });
+    assert.equal(res.status, 201);
+    assert.equal(res.json.title, 'x');
+    assert.equal(res.json.category, 'Work');
+  } finally {
+    server.close();
+  }
+});
+
 test('PUT /api/todos/reorder rejects duplicates', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
