@@ -36,6 +36,10 @@ function validatePriority(priority, field = 'priority') {
   }
 }
 
+function validatePriorityIfPresent(priority, field = 'priority') {
+  return validatePriority(priority, field);
+}
+
 function requireNonEmptyTitle(title, field = 'title') {
   if (title === undefined || title === null || title === '') {
     throw badRequest('VALIDATION_ERROR', 'Validation failed', [
@@ -103,6 +107,7 @@ module.exports = {
   normalizePriority,
   parseTodoId,
   validatePriority,
+  validatePriorityIfPresent,
   requireNonEmptyTitle,
   validateTitleIfPresent,
   validateCompletedIfPresent,
