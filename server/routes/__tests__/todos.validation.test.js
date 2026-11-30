@@ -1,0 +1,167 @@
+/*
+  Lightweight route-level tests for validation and safe reorder.
+  Uses node:test and a minimal HTTP request helper against an ephemeral server.
+*/
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const express = require('express');
+
+function requestJson(server, method, path, body) {
+  return new Promise((resolve, reject) => {
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
+    const opts = {
+      method,
+      port: server.address().port,
+      path,
+      headers: {
+        ...(data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}),
+      },
+    };
+
+    const req = http.request(opts, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json;
+        try {
+          json = text ? JSON.parse(text) : null;
+        } catch (e) {
+          return reject(e);
+        }
+        resolve({ status: res.statusCode, json });
+      });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+function createAppWithInMemoryDb() {
+  // Create a fresh better-sqlite3 in-memory DB for each test app.
+  const Database = require('better-sqlite3');
+  const db = new Database(':memory:');
+  db.pragma('journal_mode = WAL');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS todos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      completed INTEGER DEFAULT 0,
+      category TEXT DEFAULT '',
+      priority TEXT DEFAULT 'medium',
+      sort_order INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Seed
+  db.prepare('INSERT INTO todos (title, category, priority, sort_order) VALUES (?, ?, ?, ?)').run(
+    'a',
+    '',
+    'medium',
+    0
+  );
+  db.prepare('INSERT INTO todos (title, category, priority, sort_order) VALUES (?, ?, ?, ?)').run(
+    'b',
+    '',
+    'medium',
+    1
+  );
+
+  // Wire router but inject db by monkeypatching require cache for ../db.
+  const dbPath = require.resolve('../../db');
+  const original = require.cache[dbPath];
+  require.cache[dbPath] = { exports: db };
+
+  const todosRouter = require('../todos');
+
+  // restore cache entry after require so subsequent requires use original
+  if (original) require.cache[dbPath] = original;
+  else delete require.cache[dbPath];
+
+  const { HttpError } = require('../../lib/httpErrors');
+  const app = express();
+  app.use(express.json());
+  app.use('/api/todos', todosRouter);
+  app.use((req, res) => {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
+  });
+  app.use((err, req, res, next) => {
+    if (err instanceof HttpError) {
+      const payload = { error: { code: err.code, message: err.message } };
+      if (err.details !== undefined) payload.error.details = err.details;
+      return res.status(err.status).json(payload);
+    }
+    res.status(500).json({ error: { code: 'INTERNAL', message: 'Internal server error' } });
+  });
+
+  return { app, db };
+}
+
+test('POST /api/todos rejects blank title with 400 and consistent error payload', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'POST', '/api/todos', { title: '   ' });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+  } finally {
+    server.close();
+  }
+});
+
+test('POST /api/todos normalizes priority casing', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'POST', '/api/todos', { title: 'x', priority: 'HIGH' });
+    assert.equal(res.status, 201);
+    assert.equal(res.json.priority, 'high');
+  } finally {
+    server.close();
+  }
+});
+
+test('PUT /api/todos/reorder rejects duplicates', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'PUT', '/api/todos/reorder', { orderedIds: [1, 1] });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+  } finally {
+    server.close();
+  }
+});
+
+test('PUT /api/todos/reorder rejects missing ids with 409', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'PUT', '/api/todos/reorder', { orderedIds: [1] });
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error.code, 'CONFLICT');
+  } finally {
+    server.close();
+  }
+});
+
+test('PUT /api/todos/reorder accepts full set and persists sort_order', async () => {
+  const { app, db } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'PUT', '/api/todos/reorder', { orderedIds: [2, 1] });
+    assert.equal(res.status, 200);
+
+    const rows = db.prepare('SELECT id, sort_order FROM todos ORDER BY sort_order ASC').all();
+    assert.deepEqual(rows, [
+      { id: 2, sort_order: 0 },
+      { id: 1, sort_order: 1 },
+    ]);
+  } finally {
+    server.close();
+  }
+});
