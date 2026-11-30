@@ -7,12 +7,7 @@ import styles from './App.module.css';
 
 function isApiError(error) {
   if (!error || typeof error !== 'object') return false;
-  return (
-    'message' in error ||
-    'status' in error ||
-    'code' in error ||
-    'response' in error
-  );
+  return 'message' in error || 'status' in error || 'code' in error || 'response' in error;
 }
 
 function getErrorMessage(error) {
@@ -34,33 +29,18 @@ function getErrorMessage(error) {
   return 'Something went wrong. Please try again.';
 }
 
-function ErrorBanner({ message, onDismiss }) {
-  if (!message) return null;
-
-  return (
-    <div role="alert" aria-live="polite" className={styles.errorBanner}>
-      <div className={styles.errorBannerContent}>
-        <span className={styles.errorBannerMessage}>{message}</span>
-        {typeof onDismiss === 'function' && (
-          <button
-            type="button"
-            className={styles.errorBannerDismiss}
-            onClick={onDismiss}
-            aria-label="Dismiss error"
-          >
-            ×
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   const [todos, setTodos] = useState([]);
   const [filters, setFilters] = useState({ category: '', priority: '', search: '' });
   const [editingTodo, setEditingTodo] = useState(null);
   const [error, setError] = useState('');
+
+  const dismissError = useCallback(() => setError(''), []);
+
+  const setApiError = useCallback((e) => {
+    if (isApiError(e)) setError(getErrorMessage(e));
+    else setError('Something went wrong. Please try again.');
+  }, []);
 
   const loadTodos = useCallback(async () => {
     try {
@@ -68,10 +48,9 @@ export default function App() {
       setTodos(data);
       setError('');
     } catch (e) {
-      if (isApiError(e)) setError(getErrorMessage(e));
-      else setError('Something went wrong. Please try again.');
+      setApiError(e);
     }
-  }, [filters]);
+  }, [filters, setApiError]);
 
   useEffect(() => {
     loadTodos();
@@ -81,11 +60,11 @@ export default function App() {
     try {
       await createTodo(data);
       setError('');
+      await loadTodos();
     } catch (e) {
-      if (isApiError(e)) setError(getErrorMessage(e));
-      else setError('Something went wrong. Please try again.');
+      setApiError(e);
+      await loadTodos();
     }
-    loadTodos();
   };
 
   const handleUpdate = async (id, data) => {
@@ -93,44 +72,46 @@ export default function App() {
       await updateTodo(id, data);
       setEditingTodo(null);
       setError('');
+      await loadTodos();
     } catch (e) {
-      if (isApiError(e)) setError(getErrorMessage(e));
-      else setError('Something went wrong. Please try again.');
+      // Don't clear edit mode on failure; allow user to retry or cancel.
+      setApiError(e);
+      await loadTodos();
     }
-    loadTodos();
   };
 
   const handleDelete = async (id) => {
     try {
       await deleteTodo(id);
       setError('');
+      await loadTodos();
     } catch (e) {
-      if (isApiError(e)) setError(getErrorMessage(e));
-      else setError('Something went wrong. Please try again.');
+      setApiError(e);
+      await loadTodos();
     }
-    loadTodos();
   };
 
   const handleToggle = async (todo) => {
     try {
       await updateTodo(todo.id, { completed: !todo.completed });
       setError('');
+      await loadTodos();
     } catch (e) {
-      if (isApiError(e)) setError(getErrorMessage(e));
-      else setError('Something went wrong. Please try again.');
+      setApiError(e);
+      await loadTodos();
     }
-    loadTodos();
   };
 
   const handleReorder = async (orderedIds) => {
     try {
       await reorderTodos(orderedIds);
       setError('');
+      await loadTodos();
     } catch (e) {
-      if (isApiError(e)) setError(getErrorMessage(e));
-      else setError('Something went wrong. Please try again.');
+      setApiError(e);
+      // Restore server truth on reorder failure.
+      await loadTodos();
     }
-    loadTodos();
   };
 
   const categories = [...new Set(todos.map((t) => t.category).filter(Boolean))];
@@ -138,7 +119,23 @@ export default function App() {
   return (
     <div className={styles.app}>
       <h1 className={styles.title}>Todo List</h1>
-      <ErrorBanner message={error} onDismiss={() => setError('')} />
+
+      {error ? (
+        <div role="alert" aria-live="polite" className={styles.errorBanner}>
+          <div className={styles.errorBannerContent}>
+            <span className={styles.errorBannerMessage}>{error}</span>
+            <button
+              type="button"
+              className={styles.errorBannerDismiss}
+              onClick={dismissError}
+              aria-label="Dismiss error"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <TodoForm
         onSubmit={editingTodo ? (data) => handleUpdate(editingTodo.id, data) : handleCreate}
         editingTodo={editingTodo}
