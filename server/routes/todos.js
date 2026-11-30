@@ -144,6 +144,7 @@ function asyncSafe(handler) {
       if (err && err.code === 'CONFLICT') {
         return sendError(res, 409, 'CONFLICT', err.message || 'Conflict', err.details);
       }
+      console.error(err);
       return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Internal Server Error');
     }
   };
