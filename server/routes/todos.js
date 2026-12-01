@@ -120,6 +120,18 @@ function validateAllowedFields(body, allowed) {
   }
 }
 
+function validateAllowedQueryParams(query, allowedKeys) {
+  const q = query || {};
+  const unknown = Object.keys(q).filter((k) => !allowedKeys.includes(k));
+  if (unknown.length) {
+    const fields = {};
+    unknown.forEach((k) => {
+      fields[k] = 'unknown query parameter';
+    });
+    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields });
+  }
+}
+
 function parseIdParam(value) {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(n) || n <= 0) {
@@ -152,14 +164,7 @@ function asyncSafe(handler) {
 router.get(
   '/',
   asyncSafe((req, res) => {
-    // Strict query allowlist validation
-    const allowedKeys = new Set(['category', 'priority', 'search']);
-    const query = req.query || {};
-    Object.keys(query).forEach((key) => {
-      if (!allowedKeys.has(key)) {
-        throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { [key]: 'unknown query parameter' } });
-      }
-    });
+    validateAllowedQueryParams(req.query, ['category', 'priority', 'search']);
 
     const category = normalizeCategory(req.query.category);
 
