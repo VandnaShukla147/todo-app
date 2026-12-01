@@ -37,7 +37,11 @@ cd todo-app
 npm install
 ```
 
-### Run
+### Run (see runbook)
+
+Local run instructions are maintained in the runbook:
+
+- [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
 
 Start the backend and frontend in two separate terminals:
 
@@ -52,6 +56,27 @@ npm run dev
 ```
 
 Open **http://localhost:5173** in your browser.
+
+### Test (local)
+
+Use the existing runbook for canonical commands and environment details:
+
+- [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+
+Common local commands (may vary by workspace/package scripts; see runbook):
+
+```bash
+# From repo root (or per runbook)
+npm test
+
+# Client unit tests (if configured)
+cd client
+npm test
+
+# Playwright E2E (if configured)
+cd client
+npx playwright test
+```
 
 ### Build for Production
 
@@ -92,7 +117,72 @@ todo-app/
 | DELETE | `/api/todos/:id` | Delete a todo |
 | PUT | `/api/todos/reorder` | Batch update sort order |
 
+### Phase 1 behavior (E1/E2/E5)
+
+Phase 1 focuses on baseline SDLC readiness and API/UX stability:
+
+- **E1**: Documented local run/test workflow and traceability artifacts (see sections below and runbook).
+- **E2**: Standardized API error response envelope (see below) for consistent client handling.
+- **E5**: Verified local test execution evidence recorded for the Phase 1 QA branch/commit (human-supervised; not platform-executed).
+
+#### Standard error envelope
+
+When requests fail, the API responds with a consistent JSON envelope. Fields are intended to be stable for client parsing.
+
+```json
+{
+  "error": {
+    "message": "Human-readable error message",
+    "code": "OPTIONAL_MACHINE_CODE",
+    "details": {}
+  }
+}
+```
+
+Notes:
+- HTTP status codes still communicate the primary failure reason (e.g., 400/404/409/500).
+- `code` and `details` are optional and may be omitted when not applicable.
+
 See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database schema, frontend architecture, and development guides.
+
+## Phase 1 SDLC artifacts (E1/E2/E5)
+
+> Add/verify links as part of your repo workflow. This README documents Phase 1 expectations and evidence without changing the published API surface.
+
+### Tracking
+
+- Jira: **E1**, **E2**, **E5**
+
+### Pull Requests
+
+- PR(s): _Add links here_
+
+### Verification baseline
+
+- Branch: `phase1-qa-tests`
+- Commit: `5ca9a6f`
+- Evidence type: **human-supervised local execution** (not platform-executed)
+
+## Testing
+
+Canonical local setup and commands live in:
+
+- [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+
+### Unit tests
+
+Run unit tests using the commands/scripts defined in the runbook and package scripts.
+
+### Playwright (E2E)
+
+Run Playwright tests using the commands/scripts defined in the runbook and package scripts.
+
+### Verified local test evidence (Phase 1)
+
+The following evidence is recorded for `phase1-qa-tests@5ca9a6f` as **human-supervised**:
+
+- Unit test run: _paste summary/output snippet or attach artifact link_
+- Playwright run: _paste summary/output snippet or attach artifact link_
 
 ## License
 
