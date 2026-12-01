@@ -121,18 +121,9 @@ export default function App() {
     }
   };
 
-  const handleReorderBlocked = useCallback(
-    (messageOrError) => {
-      if (messageOrError == null) return;
-      if (typeof messageOrError === 'string') {
-        const msg = messageOrError.trim();
-        if (msg) setError(msg);
-        return;
-      }
-      setApiError(messageOrError);
-    },
-    [setApiError]
-  );
+  const handleReorderBlocked = useCallback((message) => {
+    setError(message || 'Clear search and filters to reorder all todos.');
+  }, []);
 
   const canReorder = !filters.category && !filters.priority && !filters.search.trim();
   const categories = [...new Set(todos.map((t) => t.category).filter(Boolean))];
