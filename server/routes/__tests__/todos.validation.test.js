@@ -113,17 +113,22 @@ function createAppWithInMemoryDb() {
   // Inject this test's database while loading the real server app, then restore.
   const dbPath = require.resolve('../../db');
   const indexPath = require.resolve('../../index');
+  const todosRouterPath = require.resolve('../../routes/todos');
 
   const originalDbModule = require.cache[dbPath];
   const originalIndexModule = require.cache[indexPath];
+  const originalTodosRouterModule = require.cache[todosRouterPath];
+
+  // Ensure we load fresh modules for each test app so they bind to this DB.
+  // This avoids cached routers closing over a previous db instance.
+  delete require.cache[todosRouterPath];
+  delete require.cache[indexPath];
+  delete require.cache[dbPath];
 
   const injectedDbModule = new Module(dbPath);
   injectedDbModule.exports = db;
   injectedDbModule.loaded = true;
   require.cache[dbPath] = injectedDbModule;
-
-  // Ensure we load a fresh server instance for each test app so it binds to this DB.
-  delete require.cache[indexPath];
 
   const serverIndex = require('../../index');
   const app = serverIndex?.app || serverIndex;
@@ -132,6 +137,8 @@ function createAppWithInMemoryDb() {
   else delete require.cache[dbPath];
   if (originalIndexModule) require.cache[indexPath] = originalIndexModule;
   else delete require.cache[indexPath];
+  if (originalTodosRouterModule) require.cache[todosRouterPath] = originalTodosRouterModule;
+  else delete require.cache[todosRouterPath];
 
   return { app, db };
 }
