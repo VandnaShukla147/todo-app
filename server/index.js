@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const todosRouter = require('./routes/todos');
+const { HttpError, isHttpError } = require('./lib/httpError');
 
 const app = express();
 const PORT = 3001;
@@ -20,6 +21,43 @@ const asyncHandler = (fn) => (req, res, next) =>
  * { error: { code, message, details? } }
  */
 const normalizeError = (err) => {
+  // Prefer HttpError mapping when available
+  if (isHttpError && isHttpError(err)) {
+    const status = Number.isInteger(err.status) ? err.status : 500;
+    const safeStatus = status >= 400 && status <= 599 ? status : 500;
+
+    const code =
+      typeof err.code === 'string' && err.code.trim()
+        ? err.code
+        : safeStatus === 404
+          ? 'NOT_FOUND'
+          : safeStatus === 400
+            ? 'BAD_REQUEST'
+            : safeStatus === 401
+              ? 'UNAUTHORIZED'
+              : safeStatus === 403
+                ? 'FORBIDDEN'
+                : safeStatus === 409
+                  ? 'CONFLICT'
+                  : safeStatus === 422
+                    ? 'UNPROCESSABLE_ENTITY'
+                    : safeStatus >= 500
+                      ? 'INTERNAL_SERVER_ERROR'
+                      : 'ERROR';
+
+    const message =
+      safeStatus >= 500
+        ? 'Internal Server Error'
+        : typeof err.message === 'string' && err.message.trim()
+          ? err.message
+          : 'Request failed';
+
+    const error = { code, message };
+    if (safeStatus < 500 && err.details !== undefined) error.details = err.details;
+
+    return { status: safeStatus, body: { error } };
+  }
+
   const candidateStatus =
     Number.isInteger(err?.status) ? err.status :
     Number.isInteger(err?.statusCode) ? err.statusCode :
@@ -65,22 +103,21 @@ const normalizeError = (err) => {
 app.use('/api/todos', todosRouter);
 
 /**
- * 404 handler after routes (E1).
- * Returns JSON standard error schema.
+ * 404 handler after routes.
+ * Returns JSON standard error envelope.
  */
 app.use((req, res) => {
-  res.status(404).json({
-    error: {
-      code: 'NOT_FOUND',
-      message: 'Route not found',
-      details: { method: req.method, path: req.originalUrl },
-    },
+  const err = new HttpError(404, 'NOT_FOUND', 'Route not found', {
+    method: req.method,
+    path: req.originalUrl,
   });
+  const { status, body } = normalizeError(err);
+  res.status(status).json(body);
 });
 
 /**
- * Express error-handling middleware (E1) for unexpected exceptions.
- * Responds with 500 and standard error schema { error: { code, message } }.
+ * Centralized Express error-handling middleware.
+ * Responds with standard error envelope { error: { code, message, details? } }.
  */
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
