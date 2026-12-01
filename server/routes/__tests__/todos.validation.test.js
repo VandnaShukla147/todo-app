@@ -7,7 +7,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const Module = require('node:module');
-const express = require('express');
 
 const testDatabases = [];
 test.after(() => {
@@ -111,95 +110,28 @@ function createAppWithInMemoryDb() {
     1
   );
 
-  // Inject this test's database while loading the router, then restore both
-  // cache entries so each test receives a router bound to its own database.
+  // Inject this test's database while loading the real server app, then restore.
   const dbPath = require.resolve('../../db');
-  const routerPath = require.resolve('../todos');
+  const indexPath = require.resolve('../../index');
+
   const originalDbModule = require.cache[dbPath];
-  const originalRouterModule = require.cache[routerPath];
+  const originalIndexModule = require.cache[indexPath];
+
   const injectedDbModule = new Module(dbPath);
   injectedDbModule.exports = db;
   injectedDbModule.loaded = true;
   require.cache[dbPath] = injectedDbModule;
-  delete require.cache[routerPath];
 
-  const todosRouter = require('../todos');
+  // Ensure we load a fresh server instance for each test app so it binds to this DB.
+  delete require.cache[indexPath];
+
+  const serverIndex = require('../../index');
+  const app = serverIndex?.app || serverIndex;
 
   if (originalDbModule) require.cache[dbPath] = originalDbModule;
   else delete require.cache[dbPath];
-  if (originalRouterModule) require.cache[routerPath] = originalRouterModule;
-  else delete require.cache[routerPath];
-
-  const app = express();
-  app.use(express.json());
-  app.use('/api/todos', todosRouter);
-
-  // Inline copy of server/index.js normalizeError behavior.
-  function normalizeError(err, req) {
-    const status = Number.isInteger(err?.status) ? err.status : 500;
-
-    const isBodyParserJsonError =
-      err?.type === 'entity.parse.failed' ||
-      (typeof err?.message === 'string' && err.message.toLowerCase().includes('unexpected token'));
-
-    const code =
-      status === 400
-        ? 'BAD_REQUEST'
-        : status === 401
-          ? 'UNAUTHORIZED'
-          : status === 403
-            ? 'FORBIDDEN'
-            : status === 404
-              ? 'NOT_FOUND'
-              : status === 409
-                ? 'CONFLICT'
-                : status === 422
-                  ? 'UNPROCESSABLE_ENTITY'
-                  : status >= 500
-                    ? 'INTERNAL_SERVER_ERROR'
-                    : 'ERROR';
-
-    const message =
-      isBodyParserJsonError && status === 400
-        ? 'Invalid JSON request body'
-        : typeof err?.message === 'string' && err.message
-          ? err.message
-          : status >= 500
-            ? 'Internal server error'
-            : 'Invalid request';
-
-    const normalized = { status, error: { code, message } };
-
-    if (status < 500 && err?.details !== undefined) {
-      normalized.error.details = err.details;
-    }
-
-    if (code === 'NOT_FOUND') {
-      normalized.error.details = {
-        method: req.method,
-        path: req.originalUrl || req.url,
-      };
-    }
-
-    return normalized;
-  }
-
-  // 404 handler matching server/index.js behavior
-  app.use((req, res) => {
-    res.status(404).json({
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Route not found',
-        details: { method: req.method, path: req.originalUrl || req.url },
-      },
-    });
-  });
-
-  // Error handler using normalizeError()
-  app.use((err, req, res, next) => {
-    const normalized = normalizeError(err, req);
-    res.status(normalized.status).json({ error: normalized.error });
-  });
+  if (originalIndexModule) require.cache[indexPath] = originalIndexModule;
+  else delete require.cache[indexPath];
 
   return { app, db };
 }
