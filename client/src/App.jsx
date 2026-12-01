@@ -17,9 +17,9 @@ function getErrorMessage(error) {
 
   const anyErr = error;
 
-  // Common patterns (custom ApiError, fetch wrappers, axios-like)
   const candidate =
     anyErr?.message ||
+    (typeof anyErr?.code === 'string' && anyErr.code.trim() ? `Error ${anyErr.code}: ${anyErr.message || ''}` : null) ||
     anyErr?.response?.data?.message ||
     anyErr?.response?.data?.error ||
     anyErr?.data?.message ||
@@ -27,6 +27,8 @@ function getErrorMessage(error) {
     anyErr?.statusText;
 
   if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+
+  if (typeof anyErr?.code === 'string' && anyErr.code.trim()) return `Error ${anyErr.code}`;
   return 'Something went wrong. Please try again.';
 }
 
@@ -111,7 +113,6 @@ export default function App() {
     } catch (e) {
       setApiError(e);
     } finally {
-      // Refresh server truth without clearing a reorder error on a successful GET.
       try {
         const data = await fetchTodos(filters);
         setTodos(data);
