@@ -46,6 +46,39 @@ function requestJson(server, method, path, body) {
   });
 }
 
+function requestRaw(server, method, path, body, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const data = body != null ? Buffer.from(String(body)) : null;
+    const opts = {
+      method,
+      port: server.address().port,
+      path,
+      headers: {
+        ...(data ? { 'Content-Length': data.length } : {}),
+        ...headers,
+      },
+    };
+
+    const req = http.request(opts, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json;
+        try {
+          json = text ? JSON.parse(text) : null;
+        } catch (e) {
+          return reject(e);
+        }
+        resolve({ status: res.statusCode, json });
+      });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
 function createAppWithInMemoryDb() {
   // Create a fresh better-sqlite3 in-memory DB for each test app.
   const Database = require('better-sqlite3');
@@ -100,17 +133,72 @@ function createAppWithInMemoryDb() {
   const app = express();
   app.use(express.json());
   app.use('/api/todos', todosRouter);
+
+  // Inline copy of server/index.js normalizeError behavior.
+  function normalizeError(err, req) {
+    const status = Number.isInteger(err?.status) ? err.status : 500;
+
+    const isBodyParserJsonError =
+      err?.type === 'entity.parse.failed' ||
+      (typeof err?.message === 'string' && err.message.toLowerCase().includes('unexpected token'));
+
+    const code =
+      status === 400
+        ? 'BAD_REQUEST'
+        : status === 401
+          ? 'UNAUTHORIZED'
+          : status === 403
+            ? 'FORBIDDEN'
+            : status === 404
+              ? 'NOT_FOUND'
+              : status === 409
+                ? 'CONFLICT'
+                : status === 422
+                  ? 'UNPROCESSABLE_ENTITY'
+                  : status >= 500
+                    ? 'INTERNAL_SERVER_ERROR'
+                    : 'ERROR';
+
+    const message =
+      isBodyParserJsonError && status === 400
+        ? 'Invalid JSON request body'
+        : typeof err?.message === 'string' && err.message
+          ? err.message
+          : status >= 500
+            ? 'Internal server error'
+            : 'Invalid request';
+
+    const normalized = { status, error: { code, message } };
+
+    if (status < 500 && err?.details !== undefined) {
+      normalized.error.details = err.details;
+    }
+
+    if (code === 'NOT_FOUND') {
+      normalized.error.details = {
+        method: req.method,
+        path: req.originalUrl || req.url,
+      };
+    }
+
+    return normalized;
+  }
+
+  // 404 handler matching server/index.js behavior
   app.use((req, res) => {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
-  });
-  app.use((err, req, res, next) => {
-    const status = Number.isInteger(err.status) ? err.status : 500;
-    res.status(status).json({
+    res.status(404).json({
       error: {
-        code: status === 400 ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
-        message: status >= 500 ? 'Internal server error' : 'Invalid request',
+        code: 'NOT_FOUND',
+        message: 'Route not found',
+        details: { method: req.method, path: req.originalUrl || req.url },
       },
     });
+  });
+
+  // Error handler using normalizeError()
+  app.use((err, req, res, next) => {
+    const normalized = normalizeError(err, req);
+    res.status(normalized.status).json({ error: normalized.error });
   });
 
   return { app, db };
@@ -123,6 +211,25 @@ test('POST /api/todos rejects blank title with 400 and consistent error payload'
     const res = await requestJson(server, 'POST', '/api/todos', { title: '   ' });
     assert.equal(res.status, 400);
     assert.equal(res.json.error.code, 'BAD_REQUEST');
+  } finally {
+    server.close();
+  }
+});
+
+test('POST /api/todos returns 400 BAD_REQUEST with message for invalid JSON body', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestRaw(
+      server,
+      'POST',
+      '/api/todos',
+      '{"title": "x",',
+      { 'Content-Type': 'application/json' }
+    );
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+    assert.equal(res.json.error.message, 'Invalid JSON request body');
   } finally {
     server.close();
   }
@@ -205,7 +312,7 @@ test('GET /api/todos rejects unknown query parameters', async () => {
   }
 });
 
-test('GET /api/todos rejects unknown query parameters', async () => {
+test('GET /api/todos rejects another unknown query parameter', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
   try {
