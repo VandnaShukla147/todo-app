@@ -41,7 +41,7 @@ npm install
 
 Local run instructions are maintained in the runbook:
 
-- [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
 
 Start the backend and frontend in two separate terminals:
 
@@ -59,28 +59,38 @@ Open **http://localhost:5173** in your browser.
 
 ### Test (local)
 
-Use the existing runbook for canonical commands and environment details:
+Canonical local setup and test commands live in:
 
-- [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
 
-Common local commands (may vary by workspace/package scripts; see runbook):
+Exact commands used for local verification (do not assume other scripts):
 
 ```bash
-# From repo root (or per runbook)
+# Clean install (repo root)
+npm ci
+
+# Server unit tests (Node test runner)
+cd server
+node --test
 npm test
 
-# Client unit tests (if configured)
-cd client
+# Client unit tests
+cd ../client
 npm test
 
-# Playwright E2E (if configured)
-cd client
+# Playwright E2E
 npx playwright test
 ```
+
+> Note: Any Gherkin `.feature` files in the repo are **documentation only** and are not executed as part of the automated test run.
 
 ### Build for Production
 
 ```bash
+# Workspace build (recommended from repo root)
+npm run build --workspace=client
+
+# Or from the client workspace
 cd client
 npm run build
 npm run preview
@@ -147,7 +157,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database 
 
 ## Phase 1 SDLC artifacts (E1/E2/E5)
 
-> Add/verify links as part of your repo workflow. This README documents Phase 1 expectations and evidence without changing the published API surface.
+This README documents Phase 1 expectations and evidence without changing the published API surface.
 
 ### Tracking
 
@@ -155,7 +165,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database 
 
 ### Pull Requests
 
-- PR(s): _Add links here_
+- PR(s): _add PR link(s) here_
 
 ### Verification baseline
 
@@ -167,22 +177,43 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database 
 
 Canonical local setup and commands live in:
 
-- [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
 
-### Unit tests
+### Exact commands (local)
 
-Run unit tests using the commands/scripts defined in the runbook and package scripts.
+Do not invent other scripts—use these explicit commands and existing package scripts:
 
-### Playwright (E2E)
+```bash
+# Clean install (repo root)
+npm ci
 
-Run Playwright tests using the commands/scripts defined in the runbook and package scripts.
+# Server unit tests (Node test runner)
+cd server
+node --test
+npm test
+
+# Client unit tests
+cd ../client
+npm test
+
+# Playwright E2E
+npx playwright test
+
+# Client production build (from repo root)
+cd ..
+npm run build --workspace=client
+```
+
+> Note: Any Gherkin `.feature` files in the repo are **documentation only** and are not executed as part of the automated test run.
 
 ### Verified local test evidence (Phase 1)
 
-The following evidence is recorded for `phase1-qa-tests@5ca9a6f` as **human-supervised**:
+The following evidence is recorded for `phase1-qa-tests@5ca9a6f` as **human-supervised** local execution:
 
-- Unit test run: _paste summary/output snippet or attach artifact link_
-- Playwright run: _paste summary/output snippet or attach artifact link_
+- Playwright: **10/10** passed
+- Server tests: **13/13** passed
+- Client tests: **5/5** passed
+- Client build: **succeeded** (`npm run build --workspace=client`)
 
 ## License
 
