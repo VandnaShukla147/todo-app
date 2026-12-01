@@ -53,7 +53,7 @@ export default function TodoForm({ onSubmit, editingTodo, onCancel }) {
         placeholder="What needs to be done?"
         value={title}
         onChange={handleTitleChange}
-        aria-invalid={showTitleError ? 'true' : 'false'}
+        aria-invalid={showTitleError ? true : undefined}
         aria-describedby={showTitleError ? titleErrorId : undefined}
       />
       {showTitleError && (
