@@ -1,23 +1,10 @@
 const express = require('express');
 const db = require('../db');
+const createHttpError = require('../lib/httpError');
 
 const router = express.Router();
 
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high']);
-
-class HttpError extends Error {
-  constructor(status, code, message, details) {
-    super(message);
-    this.name = 'HttpError';
-    this.status = status;
-    this.code = code;
-    if (details !== undefined) this.details = details;
-  }
-}
-
-function httpError(status, code, message, details) {
-  return new HttpError(status, code, message, details);
-}
 
 function normalizeString(value) {
   if (value === undefined || value === null) return undefined;
@@ -29,7 +16,7 @@ function normalizeString(value) {
 function normalizeCategory(value) {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string') {
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
       fields: { category: 'must be a string' },
     });
   }
@@ -45,7 +32,7 @@ function normalizePriority(value) {
 function validatePriority(priority, fieldName = 'priority') {
   if (priority === undefined) return;
   if (!VALID_PRIORITIES.has(priority)) {
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
       fields: { [fieldName]: `must be one of: ${Array.from(VALID_PRIORITIES).join(', ')}` },
     });
   }
@@ -58,22 +45,22 @@ function coerceCompleted(value) {
 
   if (typeof value === 'number') {
     if (value === 0 || value === 1) return value;
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be 0 or 1' } });
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be 0 or 1' } });
   }
 
   if (typeof value === 'string') {
     const v = value.trim();
     if (v === '0') return 0;
     if (v === '1') return 1;
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be "0" or "1"' } });
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be "0" or "1"' } });
   }
 
-  throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be a boolean or 0/1' } });
+  throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be a boolean or 0/1' } });
 }
 
 function parseNonEmptyUniquePositiveIntIdList(value, fieldName = 'orderedIds') {
   if (!Array.isArray(value) || value.length === 0) {
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
       fields: { [fieldName]: 'is required and must be a non-empty array of ids' },
     });
   }
@@ -83,7 +70,7 @@ function parseNonEmptyUniquePositiveIntIdList(value, fieldName = 'orderedIds') {
       typeof id === 'string' ? (/^\d+$/.test(id.trim()) ? Number(id.trim()) : NaN) : typeof id === 'number' ? id : NaN;
 
     if (!Number.isSafeInteger(n) || n <= 0) {
-      throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
         fields: { [fieldName]: `element at index ${index} must be a positive integer` },
       });
     }
@@ -92,7 +79,7 @@ function parseNonEmptyUniquePositiveIntIdList(value, fieldName = 'orderedIds') {
 
   const unique = new Set(parsed);
   if (unique.size !== parsed.length) {
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { [fieldName]: 'must not contain duplicates' } });
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { [fieldName]: 'must not contain duplicates' } });
   }
 
   return parsed;
@@ -105,7 +92,7 @@ function isPlainObject(val) {
 function assertPlainObject(body) {
   if (body === undefined || body === null) return {};
   if (!isPlainObject(body)) {
-    throw httpError(400, 'BAD_REQUEST', 'Request body must be an object', { fields: { body: 'must be an object' } });
+    throw createHttpError(400, 'BAD_REQUEST', 'Request body must be an object', { fields: { body: 'must be an object' } });
   }
   return body;
 }
@@ -118,14 +105,14 @@ function validateAllowedFields(body, allowed) {
     unknown.forEach((k) => {
       fields[k] = 'unknown field';
     });
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields });
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields });
   }
 }
 
 function parseIdParam(value) {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(n) || n <= 0) {
-    throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { id: 'must be a positive integer' } });
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { id: 'must be a positive integer' } });
   }
   return n;
 }
@@ -144,11 +131,11 @@ function asyncSafe(handler) {
 /* GET /api/todos - list with optional filters */
 router.get(
   '/',
-  asyncSafe((req, res) => {
+  asyncSafe(async (req, res) => {
     const category = normalizeCategory(req.query.category);
 
     if (req.query.search !== undefined && typeof req.query.search !== 'string') {
-      throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
         fields: { search: 'must be a string' },
       });
     }
@@ -157,7 +144,7 @@ router.get(
     let priority;
     if (req.query.priority !== undefined) {
       if (typeof req.query.priority !== 'string') {
-        throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { priority: 'must be a string' } });
+        throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { priority: 'must be a string' } });
       }
       priority = normalizePriority(req.query.priority);
       if (priority !== undefined) validatePriority(priority, 'priority');
@@ -189,18 +176,18 @@ router.get(
 // POST /api/todos - create
 router.post(
   '/',
-  asyncSafe((req, res) => {
+  asyncSafe(async (req, res) => {
     validateAllowedFields(req.body, ['title', 'category', 'priority']);
     const body = assertPlainObject(req.body);
 
     if (typeof body.title !== 'string') {
-      throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
         fields: { title: 'is required and must be a non-empty string' },
       });
     }
     const title = body.title.trim();
     if (!title) {
-      throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
         fields: { title: 'is required and must be a non-empty string' },
       });
     }
@@ -209,7 +196,7 @@ router.post(
 
     const priorityRaw = body.priority === undefined ? 'medium' : body.priority;
     if (typeof priorityRaw !== 'string' || !priorityRaw.trim()) {
-      throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
         fields: { priority: 'must be one of: low, medium, high' },
       });
     }
@@ -231,7 +218,7 @@ router.post(
 // PUT /api/todos/reorder - batch update sort order
 router.put(
   '/reorder',
-  asyncSafe((req, res) => {
+  asyncSafe(async (req, res) => {
     validateAllowedFields(req.body, ['orderedIds']);
     const body = assertPlainObject(req.body);
 
@@ -243,7 +230,7 @@ router.put(
 
     const unknownIds = parsedIds.filter((id) => !currentSet.has(id));
     if (unknownIds.length) {
-      throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
         fields: { orderedIds: 'contains unknown todo ids' },
         unknownIds,
       });
@@ -265,22 +252,22 @@ router.put(
 // PUT /api/todos/:id - update
 router.put(
   '/:id',
-  asyncSafe((req, res) => {
+  asyncSafe(async (req, res) => {
     validateAllowedFields(req.body, ['title', 'completed', 'category', 'priority']);
     const body = assertPlainObject(req.body);
 
     const id = parseIdParam(req.params.id);
     const existing = db.prepare('SELECT * FROM todos WHERE id = ?').get(id);
-    if (!existing) throw httpError(404, 'NOT_FOUND', 'Todo not found');
+    if (!existing) throw createHttpError(404, 'NOT_FOUND', 'Todo not found');
 
     let title = existing.title;
     if (body.title !== undefined) {
       if (typeof body.title !== 'string') {
-        throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { title: 'must be a string' } });
+        throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { title: 'must be a string' } });
       }
       const trimmed = body.title.trim();
       if (!trimmed) {
-        throw httpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { title: 'must be non-empty' } });
+        throw createHttpError(400, 'VALIDATION_ERROR', 'Invalid request', { fields: { title: 'must be non-empty' } });
       }
       title = trimmed;
     }
@@ -292,7 +279,7 @@ router.put(
     let priority = existing.priority;
     if (body.priority !== undefined) {
       if (typeof body.priority !== 'string' || !body.priority.trim()) {
-        throw httpError(400, 'BAD_REQUEST', 'Invalid request', {
+        throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
           fields: { priority: 'must be one of: low, medium, high' },
         });
       }
@@ -316,28 +303,14 @@ router.put(
 // DELETE /api/todos/:id - delete
 router.delete(
   '/:id',
-  asyncSafe((req, res) => {
+  asyncSafe(async (req, res) => {
     const id = parseIdParam(req.params.id);
     const existing = db.prepare('SELECT id FROM todos WHERE id = ?').get(id);
-    if (!existing) throw httpError(404, 'NOT_FOUND', 'Todo not found');
+    if (!existing) throw createHttpError(404, 'NOT_FOUND', 'Todo not found');
 
     db.prepare('DELETE FROM todos WHERE id = ?').run(id);
     res.json({ success: true });
   })
 );
-
-// Centralized error middleware (standard envelope)
-router.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-
-  if (err && err.name === 'HttpError') {
-    const payload = { error: { code: err.code, message: err.message } };
-    if (err.details !== undefined) payload.error.details = err.details;
-    return res.status(err.status || 500).json(payload);
-  }
-
-  console.error(err);
-  return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Internal Server Error' } });
-});
 
 module.exports = router;
