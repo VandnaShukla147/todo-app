@@ -79,9 +79,8 @@ function parseIdList(value, fieldName = 'orderedIds') {
   }
 
   const parsed = value.map((id, index) => {
-    const n = typeof id === 'string'
-      ? (/^\d+$/.test(id.trim()) ? Number(id.trim()) : NaN)
-      : id;
+    const n =
+      typeof id === 'string' ? (/^\d+$/.test(id.trim()) ? Number(id.trim()) : NaN) : id;
     if (!Number.isSafeInteger(n) || n <= 0) {
       throw makeError('VALIDATION_ERROR', 'Invalid request', {
         fields: { [fieldName]: `element at index ${index} must be a positive integer` },
@@ -154,6 +153,16 @@ function asyncSafe(handler) {
 router.get(
   '/',
   asyncSafe((req, res) => {
+    const allowedQueryParams = new Set(['category', 'priority', 'search']);
+    const unknownQueryParams = Object.keys(req.query || {}).filter((k) => !allowedQueryParams.has(k));
+    if (unknownQueryParams.length) {
+      const fields = {};
+      unknownQueryParams.forEach((k) => {
+        fields[k] = 'unknown query parameter';
+      });
+      throw makeError('VALIDATION_ERROR', 'Invalid request', { fields });
+    }
+
     const category = normalizeCategory(req.query.category);
     if (req.query.search !== undefined && typeof req.query.search !== 'string') {
       throw makeError('VALIDATION_ERROR', 'Invalid request', {
@@ -247,7 +256,10 @@ router.put(
 
     const unknownIds = parsedIds.filter((id) => !currentSet.has(id));
     if (unknownIds.length) {
-      throw makeError('CONFLICT', 'Reorder contains unknown todo ids', { unknownIds });
+      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+        fields: { orderedIds: 'contains unknown todo ids' },
+        unknownIds,
+      });
     }
 
     const parsedSet = new Set(parsedIds);
