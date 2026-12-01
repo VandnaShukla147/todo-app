@@ -15,7 +15,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: 'npm start',
+      command: 'npm --prefix ../server start',
       port: 3001,
       reuseExistingServer: !process.env.CI,
     },
