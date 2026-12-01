@@ -152,6 +152,7 @@ function asyncSafe(handler) {
 router.get(
   '/',
   asyncSafe((req, res) => {
+    // Validate query keys before reading any filters
     const allowedKeys = new Set(['category', 'priority', 'search']);
     const query = req.query || {};
     Object.keys(query).forEach((key) => {
