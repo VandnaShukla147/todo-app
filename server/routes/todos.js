@@ -121,7 +121,7 @@ function validateAllowedFields(body, allowed) {
 }
 
 function validateAllowedQueryParams(query, allowedKeys) {
-  const q = query || {};
+  const q = query && typeof query === 'object' ? query : {};
   const unknown = Object.keys(q).filter((k) => !allowedKeys.includes(k));
   if (unknown.length) {
     const fields = {};
