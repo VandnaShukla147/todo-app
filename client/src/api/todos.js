@@ -1,5 +1,3 @@
-import { apiFetch } from './http.js';
-
 const BASE = '/api/todos';
 
 export class ApiError extends Error {
@@ -12,54 +10,40 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetchWithErrors(url, options) {
+async function fetchJson(url, options = {}) {
   let res;
   try {
-    res = await apiFetch(url, options);
+    res = await fetch(url, options);
   } catch (err) {
-    // If apiFetch throws (network error or internal), rethrow as-is.
+    // Network-level failure: preserve original error semantics.
     throw err;
   }
 
-  // If apiFetch returns already-parsed JSON (legacy behavior), pass through.
-  // Otherwise, if it returns a Response, handle errors and parse JSON on success.
-  if (res && typeof res === 'object' && typeof res.ok === 'boolean') {
-    const response = res;
-
-    if (!response.ok) {
-      let payload;
-      try {
-        payload = await response.json();
-      } catch (_) {
-        payload = null;
-      }
-
-      const envelope = payload && typeof payload === 'object' ? payload.error : null;
-      const code = envelope && typeof envelope === 'object' ? envelope.code : undefined;
-      const message =
-        (envelope && typeof envelope === 'object' && envelope.message) ||
-        response.statusText ||
-        'Request failed';
-      const details = envelope && typeof envelope === 'object' ? envelope.details : undefined;
-
-      throw new ApiError({
-        status: response.status,
-        code,
-        message,
-        details,
-      });
-    }
-
-    // Keep success return values (parsed JSON).
-    // If there is no body, return null.
-    try {
-      return await response.json();
-    } catch (_) {
-      return null;
-    }
+  let payload = null;
+  try {
+    payload = await res.json();
+  } catch (_) {
+    payload = null;
   }
 
-  return res;
+  if (!res.ok) {
+    const envelope = payload && typeof payload === 'object' ? payload.error : null;
+    const code = envelope && typeof envelope === 'object' ? envelope.code : undefined;
+    const message =
+      (envelope && typeof envelope === 'object' && envelope.message) ||
+      res.statusText ||
+      'Request failed';
+    const details = envelope && typeof envelope === 'object' ? envelope.details : undefined;
+
+    throw new ApiError({
+      status: res.status,
+      code,
+      message,
+      details,
+    });
+  }
+
+  return payload;
 }
 
 export function fetchTodos(filters = {}) {
@@ -69,24 +53,33 @@ export function fetchTodos(filters = {}) {
   if (filters.search) params.set('search', filters.search);
 
   const query = params.toString();
-  return apiFetchWithErrors(`${BASE}${query ? `?${query}` : ''}`);
+  return fetchJson(`${BASE}${query ? `?${query}` : ''}`);
 }
 
 export function createTodo(data) {
-  return apiFetchWithErrors(BASE, { method: 'POST', body: data });
+  return fetchJson(BASE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data ?? {}),
+  });
 }
 
 export function updateTodo(id, data) {
-  return apiFetchWithErrors(`${BASE}/${id}`, { method: 'PUT', body: data });
+  return fetchJson(`${BASE}/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data ?? {}),
+  });
 }
 
 export function deleteTodo(id) {
-  return apiFetchWithErrors(`${BASE}/${id}`, { method: 'DELETE' });
+  return fetchJson(`${BASE}/${id}`, { method: 'DELETE' });
 }
 
 export function reorderTodos(orderedIds) {
-  return apiFetchWithErrors(`${BASE}/reorder`, {
+  return fetchJson(`${BASE}/reorder`, {
     method: 'PUT',
-    body: { orderedIds },
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderedIds }),
   });
 }
