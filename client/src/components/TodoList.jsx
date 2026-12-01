@@ -8,19 +8,13 @@ export default function TodoList({
   onDelete,
   onEdit,
   onReorder,
-  onReorderError,
-  onError,
   canReorder = true,
+  onReorderBlocked,
 }) {
   const dragItem = useRef(null);
   const dragOverItem = useRef(null);
 
   const REORDER_DISABLED_MESSAGE = 'Clear search and filters to reorder all todos.';
-
-  const emitReorderError = (message) => {
-    if (typeof onReorderError === 'function') onReorderError(message);
-    if (typeof onError === 'function') onError(message);
-  };
 
   const handleDragStart = (index) => {
     dragItem.current = index;
@@ -41,7 +35,7 @@ export default function TodoList({
     if (from === null || to === null || from === to) return;
 
     if (!canReorder) {
-      emitReorderError(REORDER_DISABLED_MESSAGE);
+      onReorderBlocked?.(REORDER_DISABLED_MESSAGE);
       return;
     }
 
