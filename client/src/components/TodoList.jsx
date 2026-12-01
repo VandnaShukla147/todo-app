@@ -14,8 +14,6 @@ export default function TodoList({
   const dragItem = useRef(null);
   const dragOverItem = useRef(null);
 
-  const REORDER_DISABLED_MESSAGE = 'Clear search and filters to reorder all todos.';
-
   const handleDragStart = (index) => {
     dragItem.current = index;
     dragOverItem.current = null;
@@ -28,16 +26,19 @@ export default function TodoList({
   const handleDragEnd = () => {
     const from = dragItem.current;
     const to = dragOverItem.current;
-
     dragItem.current = null;
     dragOverItem.current = null;
 
-    if (from === null || to === null || from === to) return;
-
-    if (!canReorder) {
-      onReorderBlocked?.(REORDER_DISABLED_MESSAGE);
+    // If the user actually attempted to move an item but reordering is disabled,
+    // notify the parent so it can show a visible error.
+    if (from !== null && to !== null && from !== to && !canReorder) {
+      if (typeof onReorderBlocked === 'function') {
+        onReorderBlocked('Clear search and filters to reorder all todos.');
+      }
       return;
     }
+
+    if (!canReorder || from === null || to === null || from === to) return;
 
     const reordered = [...todos];
     const [removed] = reordered.splice(from, 1);
@@ -52,7 +53,9 @@ export default function TodoList({
   return (
     <div className={styles.list}>
       {!canReorder && (
-        <p className={styles.reorderHint}>{REORDER_DISABLED_MESSAGE}</p>
+        <p className={styles.reorderHint}>
+          Clear search and filters to reorder all todos.
+        </p>
       )}
       {todos.map((todo, index) => (
         <TodoItem
