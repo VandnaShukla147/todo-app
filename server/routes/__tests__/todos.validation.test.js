@@ -196,6 +196,19 @@ test('GET /api/todos rejects unknown query parameters', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
   try {
+    const res = await requestJson(server, 'GET', '/api/todos?foo=bar');
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+    assert.equal(res.json.error.details.fields.foo, 'unknown query parameter');
+  } finally {
+    server.close();
+  }
+});
+
+test('GET /api/todos rejects unknown query parameters', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
     const res = await requestJson(server, 'GET', '/api/todos?unexpected=1');
     assert.equal(res.status, 400);
     assert.equal(res.json.error.code, 'BAD_REQUEST');
