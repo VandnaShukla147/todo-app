@@ -120,16 +120,17 @@ function validateAllowedFields(body, allowed) {
   }
 }
 
-function validateAllowedQueryParams(query, allowedKeys) {
+function validateAllowedQueryParams(query, allowed) {
   const q = query && typeof query === 'object' ? query : {};
-  const unknown = Object.keys(q).filter((k) => !allowedKeys.includes(k));
-  if (unknown.length) {
-    const fields = {};
-    unknown.forEach((k) => {
-      fields[k] = 'unknown query parameter';
-    });
-    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields });
-  }
+  const unknown = Object.keys(q).filter((k) => !allowed.includes(k));
+  if (!unknown.length) return;
+
+  const fields = {};
+  unknown.forEach((k) => {
+    fields[k] = 'unknown query parameter';
+  });
+
+  throw makeError('VALIDATION_ERROR', 'Invalid request', { fields });
 }
 
 function parseIdParam(value) {
@@ -181,6 +182,7 @@ router.get(
         throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { priority: 'must be a string' } });
       }
       priority = normalizePriority(req.query.priority);
+      // Treat empty string (after trim) as undefined; keep behavior otherwise
       if (priority !== undefined) validatePriority(priority, 'priority');
     }
 
@@ -259,12 +261,14 @@ router.put(
 
     const unknownIds = parsedIds.filter((id) => !currentSet.has(id));
     if (unknownIds.length) {
+      // Decision: unknown IDs => 400
       throw makeError('VALIDATION_ERROR', 'Invalid request', { unknownIds });
     }
 
     const parsedSet = new Set(parsedIds);
     const missingIds = currentIds.filter((id) => !parsedSet.has(id));
     if (missingIds.length || parsedIds.length !== currentIds.length) {
+      // Keep current behavior: missing IDs => 409
       throw makeError('CONFLICT', 'Reorder must include every existing todo id exactly once', {
         missingIds,
         expectedCount: currentIds.length,
