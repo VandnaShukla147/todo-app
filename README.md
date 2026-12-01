@@ -43,19 +43,23 @@ Local run instructions are maintained in the runbook:
 
 - Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
 
-Start the backend and frontend in two separate terminals:
+Start the backend and frontend in two separate terminals (recommended):
 
 ```bash
 # Terminal 1 — Backend (port 3001)
-cd server
-npm start
+npm run start:server
 
 # Terminal 2 — Frontend (port 5173)
-cd client
-npm run dev
+npm run dev:client
 ```
 
 Open **http://localhost:5173** in your browser.
+
+Smoke-check both services:
+
+```bash
+npm run smoke
+```
 
 ### Test (local)
 
@@ -66,33 +70,25 @@ Canonical local setup and test commands live in:
 Exact commands used for local verification (do not assume other scripts):
 
 ```bash
-# Clean install (repo root)
-npm ci
+# Install (repo root)
+npm install
 
-# Server unit tests (Node test runner)
-cd server
-node --test
-npm test
+# Run all unit tests + E2E (repo root)
+npm run test:all
 
-# Client unit tests
-cd ../client
-npm test
-
-# Playwright E2E
-npx playwright test
+# E2E (Chrome channel)
+PW_CHANNEL=chrome npm run test:e2e
 ```
 
-> Note: Any Gherkin `.feature` files in the repo are **documentation only** and are not executed as part of the automated test run.
+> Note: Any Gherkin `.feature` files in the repo are **documentation/specs only** and are not executed by any automated test runner.
 
 ### Build for Production
 
 ```bash
-# Workspace build (recommended from repo root)
-npm run build --workspace=client
-
-# Or from the client workspace
-cd client
+# Build (repo root)
 npm run build
+
+# Preview (client)
 npm run preview
 ```
 
@@ -126,6 +122,10 @@ todo-app/
 | PUT | `/api/todos/:id` | Update a todo |
 | DELETE | `/api/todos/:id` | Delete a todo |
 | PUT | `/api/todos/reorder` | Batch update sort order |
+
+Notes:
+- Reorder errors: **unknown IDs => 400**, **missing IDs => 409**.
+- If behavior diverges from this README, treat it as documentation drift and prefer the implementation + tests as the source of truth.
 
 ### Phase 1 behavior (E1/E2/E5)
 
@@ -208,12 +208,16 @@ npm run build --workspace=client
 
 ### Verified local test evidence (Phase 1)
 
-The following evidence is recorded for `phase1-qa-tests@5ca9a6f` as **human-supervised** local execution:
+**EXECUTED locally (human-supervised)** on:
+- Branch: `phase1-qa-tests`
+- Commit: `5ca9a6f`
+- PR status: **#3** into `phase1-pipeline-run` is **open / not merged**
 
+Results:
 - Playwright: **10/10** passed
 - Server tests: **13/13** passed
 - Client tests: **5/5** passed
-- Client build: **succeeded** (`npm run build --workspace=client`)
+- Client build: **succeeded**
 
 ## License
 
