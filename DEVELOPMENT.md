@@ -364,7 +364,7 @@ The array index becomes the new `sort_order` value for each ID. The request must
 
 **Error Response:** `400 Bad Request`
 
-Invalid payload (missing/invalid `orderedIds`), duplicate IDs, or unknown IDs returns a `BAD_REQUEST` error envelope:
+Invalid payload (missing/invalid `orderedIds`) or unknown IDs returns a `BAD_REQUEST` error envelope:
 
 ```json
 {
