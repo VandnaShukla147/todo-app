@@ -165,7 +165,7 @@ This README documents Phase 1 expectations and evidence without changing the pub
 
 ### Pull Requests
 
-- PR(s): _add PR link(s) here_
+- PR(s): https://github.com/VandnaShukla147/todo-app/pull/2 (Phase 1 into main), https://github.com/VandnaShukla147/todo-app/pull/3 (QA, runbook and docs into phase1-pipeline-run)
 
 ### Verification baseline
 

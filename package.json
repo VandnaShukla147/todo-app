@@ -19,6 +19,6 @@
     "test:client": "npm --workspace client test",
     "test:unit": "npm run test:server && npm run test:client",
     "test:e2e": "playwright test",
-    "smoke": "node -e \"const http=require('http');const assert=(c,m)=>{if(!c){console.error(m);process.exit(1);}};const get=(url)=>new Promise((res,rej)=>{http.get(url,(r)=>{let d='';r.on('data',c=>d+=c);r.on('end',()=>res({status:r.statusCode,body:d}));}).on('error',rej);});(async()=>{try{const api=await get('http://localhost:3000/api/todos');assert(api.status>=200&&api.status<300,`API /api/todos failed: ${api.status}`);const client=await get('http://localhost:5173/');assert(client.status>=200&&client.status<400,`Client failed: ${client.status}`);console.log('Smoke OK');}catch(e){console.error(e&&e.message?e.message:e);process.exit(1);}})();\""
+    "smoke": "node -e \"const http=require('http');const assert=(c,m)=>{if(!c){console.error(m);process.exit(1);}};const get=(url)=>new Promise((res,rej)=>{http.get(url,(r)=>{let d='';r.on('data',c=>d+=c);r.on('end',()=>res({status:r.statusCode,body:d}));}).on('error',rej);});(async()=>{try{const api=await get('http://localhost:3001/api/todos');assert(api.status>=200&&api.status<300,`API /api/todos failed: ${api.status}`);const client=await get('http://localhost:5173/');assert(client.status>=200&&client.status<400,`Client failed: ${client.status}`);console.log('Smoke OK');}catch(e){console.error(e&&e.message?e.message:e);process.exit(1);}})();\""
   }
 }
