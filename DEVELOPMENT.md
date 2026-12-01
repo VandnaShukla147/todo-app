@@ -156,25 +156,27 @@ npm run preview   # Preview the production build
 
 Base URL: `http://localhost:3001`
 
-### Standard API errors
+### Error Envelope
 
-All error responses use the same envelope shape:
+All error responses return a consistent envelope shape:
 
 ```json
 {
   "error": {
-    "code": "BAD_REQUEST",
-    "message": "Invalid request",
+    "code": "...",
+    "message": "...",
     "details": {
-      "fields": {
-        "title": "is required and must be a non-empty string"
-      }
+      "...": "..."
     }
   }
 }
 ```
 
-The `details` field is optional. Validation errors return `400 BAD_REQUEST`, missing resources return `404 NOT_FOUND`. Unexpected server errors return a generic `500 INTERNAL_SERVER_ERROR` message; internal exception details are logged server-side.
+- `details` is optional and may contain structured metadata (e.g., per-field validation errors).
+- Validation errors return `400 BAD_REQUEST` with `code: "VALIDATION_ERROR"`.
+- Missing resources return `404 NOT_FOUND` with `code: "NOT_FOUND"`.
+- Malformed payloads return `400 BAD_REQUEST` with `code: "BAD_REQUEST"`.
+- Unexpected server errors return `500 INTERNAL_SERVER_ERROR` with a generic message; internal exception details are logged server-side.
 
 ### GET /api/todos
 
@@ -261,7 +263,7 @@ Create a new todo.
 ```json
 {
   "error": {
-    "code": "BAD_REQUEST",
+    "code": "VALIDATION_ERROR",
     "message": "Invalid request",
     "details": {
       "fields": {
@@ -358,6 +360,22 @@ The array index becomes the new `sort_order` value for each ID. The request must
 
 ```json
 { "success": true }
+```
+
+**Error Response:** `400 Bad Request`
+
+Invalid payload (missing/invalid `orderedIds`), duplicate IDs, or unknown IDs returns a `BAD_REQUEST` error envelope:
+
+```json
+{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Invalid request",
+    "details": {
+      "reason": "orderedIds must include every existing todo id exactly once"
+    }
+  }
+}
 ```
 
 > The update runs in a database transaction to ensure atomicity.
