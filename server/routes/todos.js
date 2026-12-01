@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const createHttpError = require('../lib/httpError');
+const { createHttpError } = require('../lib/httpError');
 
 const router = express.Router();
 
