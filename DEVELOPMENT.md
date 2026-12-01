@@ -158,7 +158,7 @@ Base URL: `http://localhost:3001`
 
 ### Error Envelope
 
-All error responses return a consistent envelope shape:
+All non-2xx responses return a consistent error envelope shape:
 
 ```json
 {
