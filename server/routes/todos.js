@@ -6,6 +6,30 @@ const router = express.Router();
 
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high']);
 
+function isPlainObject(val) {
+  return val !== null && typeof val === 'object' && !Array.isArray(val);
+}
+
+function assertPlainObject(body) {
+  if (body === undefined || body === null) return {};
+  if (!isPlainObject(body)) {
+    throw createHttpError(400, 'BAD_REQUEST', 'Request body must be an object', { fields: { body: 'must be an object' } });
+  }
+  return body;
+}
+
+function validateAllowedFields(body, allowed) {
+  const obj = assertPlainObject(body);
+  const unknown = Object.keys(obj).filter((k) => !allowed.includes(k));
+  if (unknown.length) {
+    const fields = {};
+    unknown.forEach((k) => {
+      fields[k] = 'unknown field';
+    });
+    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields });
+  }
+}
+
 function normalizeString(value) {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string') return undefined;
@@ -85,30 +109,6 @@ function parseNonEmptyUniquePositiveIntIdList(value, fieldName = 'orderedIds') {
   return parsed;
 }
 
-function isPlainObject(val) {
-  return val !== null && typeof val === 'object' && !Array.isArray(val);
-}
-
-function assertPlainObject(body) {
-  if (body === undefined || body === null) return {};
-  if (!isPlainObject(body)) {
-    throw createHttpError(400, 'BAD_REQUEST', 'Request body must be an object', { fields: { body: 'must be an object' } });
-  }
-  return body;
-}
-
-function validateAllowedFields(body, allowed) {
-  const obj = assertPlainObject(body);
-  const unknown = Object.keys(obj).filter((k) => !allowed.includes(k));
-  if (unknown.length) {
-    const fields = {};
-    unknown.forEach((k) => {
-      fields[k] = 'unknown field';
-    });
-    throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields });
-  }
-}
-
 function parseIdParam(value) {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(n) || n <= 0) {
@@ -181,27 +181,33 @@ router.post(
     const body = assertPlainObject(req.body);
 
     if (typeof body.title !== 'string') {
-      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'VALIDATION_ERROR', 'Invalid request', {
         fields: { title: 'is required and must be a non-empty string' },
       });
     }
     const title = body.title.trim();
     if (!title) {
-      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
+      throw createHttpError(400, 'VALIDATION_ERROR', 'Invalid request', {
         fields: { title: 'is required and must be a non-empty string' },
       });
     }
 
     const category = normalizeCategory(body.category) ?? '';
 
-    const priorityRaw = body.priority === undefined ? 'medium' : body.priority;
-    if (typeof priorityRaw !== 'string' || !priorityRaw.trim()) {
-      throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
-        fields: { priority: 'must be one of: low, medium, high' },
-      });
+    let priority = 'medium';
+    if (body.priority !== undefined) {
+      if (typeof body.priority !== 'string') {
+        throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { priority: 'must be a string' } });
+      }
+      const normalized = normalizePriority(body.priority);
+      if (!normalized) {
+        throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
+          fields: { priority: `must be one of: ${Array.from(VALID_PRIORITIES).join(', ')}` },
+        });
+      }
+      validatePriority(normalized, 'priority');
+      priority = normalized;
     }
-    const priority = normalizePriority(priorityRaw);
-    validatePriority(priority, 'priority');
 
     const maxOrder = db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS max FROM todos').get();
     const sort_order = maxOrder.max + 1;
@@ -278,13 +284,17 @@ router.put(
 
     let priority = existing.priority;
     if (body.priority !== undefined) {
-      if (typeof body.priority !== 'string' || !body.priority.trim()) {
+      if (typeof body.priority !== 'string') {
+        throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', { fields: { priority: 'must be a string' } });
+      }
+      const normalized = normalizePriority(body.priority);
+      if (!normalized) {
         throw createHttpError(400, 'BAD_REQUEST', 'Invalid request', {
-          fields: { priority: 'must be one of: low, medium, high' },
+          fields: { priority: `must be one of: ${Array.from(VALID_PRIORITIES).join(', ')}` },
         });
       }
-      priority = normalizePriority(body.priority);
-      validatePriority(priority, 'priority');
+      validatePriority(normalized, 'priority');
+      priority = normalized;
     }
 
     db.prepare('UPDATE todos SET title = ?, completed = ?, category = ?, priority = ? WHERE id = ?').run(
