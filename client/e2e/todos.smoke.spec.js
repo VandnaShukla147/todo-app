@@ -6,20 +6,19 @@ import { test, expect } from '@playwright/test';
 test('can create a todo and see it in the list', async ({ page }) => {
   await page.goto('/');
 
-  const input = page.getByPlaceholder('Enter a new task...');
+  const input = page.getByPlaceholder('What needs to be done?');
   await input.fill('playwright smoke todo');
 
-  await page.getByRole('button', { name: 'Add Task' }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
 
   await expect(page.getByText('playwright smoke todo')).toBeVisible();
 });
 
-test('shows API error banner when invalid todo is submitted', async ({ page }) => {
+test('shows inline validation error when invalid todo is submitted', async ({ page }) => {
   await page.goto('/');
 
-  // Submitting an empty title should yield a 400 from the API and an error banner in the UI.
-  await page.getByRole('button', { name: 'Add Task' }).click();
+  // Submitting an empty title should be blocked by client-side validation and show an inline error.
+  await page.getByRole('button', { name: 'Add' }).click();
 
-  // App-level banner uses role="alert"
-  await expect(page.getByRole('alert')).toContainText(/invalid request/i);
+  await expect(page.getByRole('alert')).toHaveText('Title is required.');
 });
