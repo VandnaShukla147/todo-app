@@ -6,27 +6,12 @@ import FilterBar from './components/FilterBar';
 import ErrorBanner from './components/ErrorBanner';
 import styles from './App.module.css';
 
-function isApiError(error) {
-  if (!error || typeof error !== 'object') return false;
-  return 'message' in error || 'status' in error || 'code' in error || 'response' in error;
-}
-
-function getErrorMessage(error) {
-  if (!error) return 'Something went wrong. Please try again.';
-  if (typeof error === 'string') return error;
-
-  const anyErr = error;
-
-  // Common patterns (custom ApiError, fetch wrappers, axios-like)
-  const candidate =
-    anyErr?.message ||
-    anyErr?.response?.data?.message ||
-    anyErr?.response?.data?.error ||
-    anyErr?.data?.message ||
-    anyErr?.error ||
-    anyErr?.statusText;
-
-  if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+function toErrorMessage(error) {
+  if (typeof error === 'string' && error.trim()) return error.trim();
+  if (error && typeof error === 'object' && 'message' in error) {
+    const message = error.message;
+    if (typeof message === 'string' && message.trim()) return message.trim();
+  }
   return 'Something went wrong. Please try again.';
 }
 
@@ -39,13 +24,7 @@ export default function App() {
   const dismissError = useCallback(() => setError(null), []);
 
   const setApiError = useCallback((err) => {
-    const message =
-      (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message.trim()) ||
-      (typeof err === 'string' && err.trim()) ||
-      (isApiError(err) ? getErrorMessage(err) : null) ||
-      getErrorMessage(err);
-
-    setError(message);
+    setError(toErrorMessage(err));
   }, []);
 
   const loadTodos = useCallback(async () => {
