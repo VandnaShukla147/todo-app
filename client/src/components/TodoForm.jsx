@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import styles from './TodoForm.module.css';
 
 export default function TodoForm({ onSubmit, editingTodo, onCancel }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [priority, setPriority] = useState('medium');
+  const [titleError, setTitleError] = useState('');
+
+  const titleErrorId = useId();
 
   useEffect(() => {
     if (editingTodo) {
@@ -16,11 +19,17 @@ export default function TodoForm({ onSubmit, editingTodo, onCancel }) {
       setCategory('');
       setPriority('medium');
     }
+    setTitleError('');
   }, [editingTodo]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+
+    if (!title.trim()) {
+      setTitleError('Title is required.');
+      return;
+    }
+
     onSubmit({ title, category, priority });
     if (!editingTodo) {
       setTitle('');
@@ -29,6 +38,13 @@ export default function TodoForm({ onSubmit, editingTodo, onCancel }) {
     }
   };
 
+  const handleTitleChange = (e) => {
+    setTitle(e.target.value);
+    if (titleError) setTitleError('');
+  };
+
+  const showTitleError = Boolean(titleError);
+
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <input
@@ -36,8 +52,15 @@ export default function TodoForm({ onSubmit, editingTodo, onCancel }) {
         type="text"
         placeholder="What needs to be done?"
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        onChange={handleTitleChange}
+        aria-invalid={showTitleError ? true : undefined}
+        aria-describedby={showTitleError ? titleErrorId : undefined}
       />
+      {showTitleError && (
+        <div id={titleErrorId} role="alert">
+          {titleError}
+        </div>
+      )}
       <div className={styles.row}>
         <input
           className={styles.categoryInput}

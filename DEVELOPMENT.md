@@ -67,7 +67,9 @@ todo-app/
 │       ├── App.jsx             # Root component (state management)
 │       ├── App.module.css
 │       ├── api/
-│       │   └── todos.js        # API request functions
+│       │   ├── http.js         # Shared request + API error handling
+│       │   ├── todos.js        # Todo API functions
+│       │   └── __tests__/      # API client regression tests
 │       └── components/
 │           ├── TodoForm.jsx    # Add/edit form
 │           ├── TodoForm.module.css
@@ -75,6 +77,8 @@ todo-app/
 │           ├── TodoList.module.css
 │           ├── TodoItem.jsx    # Single todo item
 │           ├── TodoItem.module.css
+│           ├── ErrorBanner.jsx # Shared API error display
+│           ├── ErrorBanner.module.css
 │           ├── FilterBar.jsx   # Search & filter bar
 │           └── FilterBar.module.css
 │
@@ -151,6 +155,26 @@ npm run preview   # Preview the production build
 ## API Reference
 
 Base URL: `http://localhost:3001`
+
+### Standard API errors
+
+All API errors use the same response shape:
+
+```json
+{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Invalid request",
+    "details": {
+      "fields": {
+        "title": "is required and must be a non-empty string"
+      }
+    }
+  }
+}
+```
+
+The `details` field is optional. Validation errors return `400 BAD_REQUEST`, missing resources return `404 NOT_FOUND`, and reorder conflicts return `409 CONFLICT`. Unexpected server errors return a generic `500 INTERNAL_SERVER_ERROR` message; internal exception details are logged server-side.
 
 ### GET /api/todos
 
@@ -235,7 +259,17 @@ Create a new todo.
 **Error Response:** `400 Bad Request`
 
 ```json
-{ "error": "Title is required" }
+{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Invalid request",
+    "details": {
+      "fields": {
+        "title": "is required and must be a non-empty string"
+      }
+    }
+  }
+}
 ```
 
 ---
@@ -267,7 +301,12 @@ Update a specific todo.
 **Error Response:** `404 Not Found`
 
 ```json
-{ "error": "Todo not found" }
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Todo not found"
+  }
+}
 ```
 
 ---
@@ -285,7 +324,7 @@ curl -X DELETE http://localhost:3001/api/todos/1
 **Response:** `200 OK`
 
 ```json
-{ "message": "Todo deleted" }
+{ "success": true }
 ```
 
 **Error Response:** `404 Not Found`
@@ -304,15 +343,19 @@ Batch update sort order (called after drag-and-drop).
 }
 ```
 
-The array index becomes the new `sort_order` value for each ID.
+The array index becomes the new `sort_order` value for each ID. The request must contain every existing todo ID exactly once. Duplicate or malformed IDs return `400 BAD_REQUEST`; unknown or missing IDs return `409 CONFLICT` with details. When search or filters are active, drag-and-drop is disabled because the visible list is only a subset of all todos.
 
 **Response:** `200 OK`
 
 ```json
-{ "message": "Reordered" }
+{
+  "success": true,
+  "todos": [],
+  "orderedIds": [3, 1, 4, 2]
+}
 ```
 
-> This endpoint uses a database transaction to ensure atomicity.
+> The update runs in a database transaction to ensure atomicity.
 
 ---
 
@@ -428,10 +471,34 @@ Example: adding a `due_date` field.
 
 - Functional components with React Hooks
 - CSS Modules (`*.module.css`) with class names accessed via `styles.className`
-- API requests centralized in `client/src/api/todos.js`
+- Todo API functions in `client/src/api/todos.js`; shared request and error handling in `client/src/api/http.js`
+- Drag-and-drop is enabled only when the full unfiltered todo list is displayed
 - Backend routes organized under `server/routes/`
 
 ---
+
+## Testing
+
+Run the frontend API regression tests:
+
+```bash
+cd client
+npm test
+```
+
+Run the backend validation and reorder route tests:
+
+```bash
+cd server
+npm test
+```
+
+Build the frontend to verify the production bundle:
+
+```bash
+cd client
+npm run build
+```
 
 ## Command Reference
 
@@ -443,6 +510,8 @@ Example: adding a `due_date` field.
 | `npm run dev` | client/ | Start frontend dev server (port 5173) |
 | `npm run build` | client/ | Production build |
 | `npm run preview` | client/ | Preview production build |
+| `npm test` | client/ | Run frontend API tests |
+| `npm test` | server/ | Run backend route tests |
 | `Ctrl + C` | Terminal | Stop the running server |
 | `lsof -ti :3001 \| xargs kill` | Any | Force-kill backend |
 | `lsof -ti :5173 \| xargs kill` | Any | Force-kill frontend |
