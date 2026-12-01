@@ -30,22 +30,13 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
 
-  if (isHttpError && isHttpError(err)) {
+  if (isHttpError(err)) {
     const status =
       Number.isInteger(err.status) && err.status >= 400 && err.status <= 599
         ? err.status
         : 500;
 
-    const envelope = typeof errorEnvelope === 'function'
-      ? errorEnvelope(err)
-      : {
-          error: {
-            code: err.code || 'INTERNAL_ERROR',
-            message: err.message || 'Internal Server Error',
-          },
-        };
-
-    return res.status(status).json(envelope);
+    return res.status(status).json(errorEnvelope(err));
   }
 
   console.error(err);
@@ -57,6 +48,10 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
