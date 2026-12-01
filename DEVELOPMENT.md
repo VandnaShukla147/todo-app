@@ -157,6 +157,13 @@ npm run preview   # Preview the production build
 Base URL: `http://localhost:3001`
 
 ### Error Envelope
+All non-2xx responses return JSON in this shape:
+```json
+{ "error": { "code": "BAD_REQUEST", "message": "...", "details": {} } }
+```
+(details is optional)
+
+### Error Envelope
 
 All non-2xx responses return a consistent error envelope shape:
 
@@ -261,17 +268,7 @@ Create a new todo.
 **Error Response:** `400 Bad Request`
 
 ```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Invalid request",
-    "details": {
-      "fields": {
-        "title": "is required and must be a non-empty string"
-      }
-    }
-  }
-}
+{ "error": { "code": "VALIDATION_ERROR", "message": "Title is required" } }
 ```
 
 ---
@@ -303,12 +300,7 @@ Update a specific todo.
 **Error Response:** `404 Not Found`
 
 ```json
-{
-  "error": {
-    "code": "NOT_FOUND",
-    "message": "Todo not found"
-  }
-}
+{ "error": { "code": "NOT_FOUND", "message": "Todo not found" } }
 ```
 
 ---
@@ -332,12 +324,7 @@ curl -X DELETE http://localhost:3001/api/todos/1
 **Error Response:** `404 Not Found`
 
 ```json
-{
-  "error": {
-    "code": "NOT_FOUND",
-    "message": "Todo not found"
-  }
-}
+{ "error": { "code": "NOT_FOUND", "message": "Todo not found" } }
 ```
 
 ---
@@ -364,20 +351,11 @@ The array index becomes the new `sort_order` value for each ID. The request must
 
 **Error Response:** `400 Bad Request`
 
-Invalid payload (missing/invalid `orderedIds`) or unknown IDs returns a `BAD_REQUEST` error envelope:
-
 ```json
-{
-  "error": {
-    "code": "BAD_REQUEST",
-    "message": "Invalid request",
-    "details": {
-      "reason": "orderedIds must include every existing todo id exactly once"
-    }
-  }
-}
+{ "error": { "code": "BAD_REQUEST", "message": "..." } }
 ```
 
+> Unknown IDs in `orderedIds` cause a `400` response.
 > The update runs in a database transaction to ensure atomicity.
 
 ---
