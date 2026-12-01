@@ -18,13 +18,13 @@ module.exports = defineConfig({
   },
   webServer: [
     {
-      command: 'npm start --workspace=server',
+      command: 'npm run start:server',
       url: 'http://localhost:3001/api/todos',
       reuseExistingServer: true,
       timeout: 60_000,
     },
     {
-      command: 'npm run dev --workspace=client',
+      command: 'npm run start:client',
       url: 'http://localhost:5173',
       reuseExistingServer: true,
       timeout: 60_000,
