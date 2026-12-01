@@ -192,6 +192,19 @@ test('GET /api/todos rejects repeated search parameters', async () => {
   }
 });
 
+test('GET /api/todos rejects unknown query parameters', async () => {
+  const { app } = createAppWithInMemoryDb();
+  const server = app.listen(0);
+  try {
+    const res = await requestJson(server, 'GET', '/api/todos?unexpected=1');
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
+    assert.ok(res.json.error?.details?.fields?.unexpected);
+  } finally {
+    server.close();
+  }
+});
+
 test('PUT /api/todos/reorder rejects duplicates', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
@@ -229,13 +242,13 @@ test('PUT /api/todos/reorder rejects missing ids with 409 CONFLICT', async () =>
   }
 });
 
-test('PUT /api/todos/reorder rejects unknown ids with 409 CONFLICT', async () => {
+test('PUT /api/todos/reorder rejects unknown ids with 400 BAD_REQUEST', async () => {
   const { app } = createAppWithInMemoryDb();
   const server = app.listen(0);
   try {
     const res = await requestJson(server, 'PUT', '/api/todos/reorder', { orderedIds: [1, 99] });
-    assert.equal(res.status, 409);
-    assert.equal(res.json.error.code, 'CONFLICT');
+    assert.equal(res.status, 400);
+    assert.equal(res.json.error.code, 'BAD_REQUEST');
     assert.deepEqual(res.json.error.details.unknownIds, [99]);
   } finally {
     server.close();
