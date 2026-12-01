@@ -1,5 +1,14 @@
 {
   "name": "todo-app",
   "private": true,
-  "workspaces": ["client", "server"]
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  },
+  "scripts": {
+    "test:e2e": "playwright test"
+  }
 }

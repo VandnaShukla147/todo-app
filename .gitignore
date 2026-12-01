@@ -5,3 +5,5 @@ server/todos.db-shm
 server/todos.db-wal
 *.log
 .DS_Store
+playwright-report/
+test-results/
