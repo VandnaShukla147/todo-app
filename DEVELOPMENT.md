@@ -158,7 +158,7 @@ Base URL: `http://localhost:3001`
 
 ### Standard API errors
 
-All API errors use the same response shape:
+All error responses use the same envelope shape:
 
 ```json
 {
@@ -174,7 +174,7 @@ All API errors use the same response shape:
 }
 ```
 
-The `details` field is optional. Validation errors return `400 BAD_REQUEST`, missing resources return `404 NOT_FOUND`, and reorder conflicts return `409 CONFLICT`. Unexpected server errors return a generic `500 INTERNAL_SERVER_ERROR` message; internal exception details are logged server-side.
+The `details` field is optional. Validation errors return `400 BAD_REQUEST`, missing resources return `404 NOT_FOUND`. Unexpected server errors return a generic `500 INTERNAL_SERVER_ERROR` message; internal exception details are logged server-side.
 
 ### GET /api/todos
 
@@ -329,6 +329,15 @@ curl -X DELETE http://localhost:3001/api/todos/1
 
 **Error Response:** `404 Not Found`
 
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Todo not found"
+  }
+}
+```
+
 ---
 
 ### PUT /api/todos/reorder
@@ -343,16 +352,12 @@ Batch update sort order (called after drag-and-drop).
 }
 ```
 
-The array index becomes the new `sort_order` value for each ID. The request must contain every existing todo ID exactly once. Duplicate or malformed IDs return `400 BAD_REQUEST`; unknown or missing IDs return `409 CONFLICT` with details. When search or filters are active, drag-and-drop is disabled because the visible list is only a subset of all todos.
+The array index becomes the new `sort_order` value for each ID. The request must contain every existing todo ID exactly once. Duplicate IDs, unknown IDs, or malformed payloads return `400 BAD_REQUEST`. When search or filters are active, drag-and-drop is disabled because the visible list is only a subset of all todos.
 
 **Response:** `200 OK`
 
 ```json
-{
-  "success": true,
-  "todos": [],
-  "orderedIds": [3, 1, 4, 2]
-}
+{ "success": true }
 ```
 
 > The update runs in a database transaction to ensure atomicity.
