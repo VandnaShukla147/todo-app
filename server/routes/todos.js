@@ -152,7 +152,7 @@ function asyncSafe(handler) {
 router.get(
   '/',
   asyncSafe((req, res) => {
-    // Validate query keys before reading any filters
+    // Strict query allowlist validation
     const allowedKeys = new Set(['category', 'priority', 'search']);
     const query = req.query || {};
     Object.keys(query).forEach((key) => {
@@ -162,6 +162,7 @@ router.get(
     });
 
     const category = normalizeCategory(req.query.category);
+
     if (req.query.search !== undefined && typeof req.query.search !== 'string') {
       throw makeError('VALIDATION_ERROR', 'Invalid request', {
         fields: { search: 'must be a string' },
@@ -175,7 +176,6 @@ router.get(
         throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { priority: 'must be a string' } });
       }
       priority = normalizePriority(req.query.priority);
-      // Treat empty string (after trim) as undefined; keep behavior otherwise
       if (priority !== undefined) validatePriority(priority, 'priority');
     }
 
