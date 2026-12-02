@@ -13,12 +13,6 @@ function makeError(code, message, details) {
   return err;
 }
 
-function sendError(res, status, code, message, details) {
-  const payload = { error: { code, message } };
-  if (details !== undefined) payload.error.details = details;
-  res.status(status).json(payload);
-}
-
 function normalizeString(value) {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string') return undefined;
@@ -29,7 +23,7 @@ function normalizeString(value) {
 function normalizeCategory(value) {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string') {
-    throw makeError('VALIDATION_ERROR', 'Invalid request', {
+    throw makeError('BAD_REQUEST', 'Invalid request', {
       fields: { category: 'must be a string' },
     });
   }
@@ -45,7 +39,7 @@ function normalizePriority(value) {
 function validatePriority(priority, fieldName = 'priority') {
   if (priority === undefined) return;
   if (!VALID_PRIORITIES.has(priority)) {
-    throw makeError('VALIDATION_ERROR', 'Invalid request', {
+    throw makeError('BAD_REQUEST', 'Invalid request', {
       fields: { [fieldName]: `must be one of: ${Array.from(VALID_PRIORITIES).join(', ')}` },
     });
   }
@@ -58,22 +52,22 @@ function coerceCompleted(value) {
 
   if (typeof value === 'number') {
     if (value === 0 || value === 1) return value;
-    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { completed: 'must be 0 or 1' } });
+    throw makeError('BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be 0 or 1' } });
   }
 
   if (typeof value === 'string') {
     const v = value.trim();
     if (v === '0') return 0;
     if (v === '1') return 1;
-    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { completed: 'must be "0" or "1"' } });
+    throw makeError('BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be "0" or "1"' } });
   }
 
-  throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { completed: 'must be a boolean or 0/1' } });
+  throw makeError('BAD_REQUEST', 'Invalid request', { fields: { completed: 'must be a boolean or 0/1' } });
 }
 
 function parseIdList(value, fieldName = 'orderedIds') {
   if (!Array.isArray(value)) {
-    throw makeError('VALIDATION_ERROR', 'Invalid request', {
+    throw makeError('BAD_REQUEST', 'Invalid request', {
       fields: { [fieldName]: 'is required and must be an array of ids' },
     });
   }
@@ -81,7 +75,7 @@ function parseIdList(value, fieldName = 'orderedIds') {
   const parsed = value.map((id, index) => {
     const n = typeof id === 'string' ? (/^\d+$/.test(id.trim()) ? Number(id.trim()) : NaN) : id;
     if (!Number.isSafeInteger(n) || n <= 0) {
-      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+      throw makeError('BAD_REQUEST', 'Invalid request', {
         fields: { [fieldName]: `element at index ${index} must be a positive integer` },
       });
     }
@@ -90,7 +84,7 @@ function parseIdList(value, fieldName = 'orderedIds') {
 
   const unique = new Set(parsed);
   if (unique.size !== parsed.length) {
-    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { [fieldName]: 'must not contain duplicates' } });
+    throw makeError('BAD_REQUEST', 'Invalid request', { fields: { [fieldName]: 'must not contain duplicates' } });
   }
 
   return parsed;
@@ -103,7 +97,7 @@ function isPlainObject(val) {
 function assertPlainObject(body) {
   if (body === undefined || body === null) return {};
   if (!isPlainObject(body)) {
-    throw makeError('VALIDATION_ERROR', 'Request body must be an object', { fields: { body: 'must be an object' } });
+    throw makeError('BAD_REQUEST', 'Request body must be an object', { fields: { body: 'must be an object' } });
   }
   return body;
 }
@@ -116,7 +110,7 @@ function validateAllowedFields(body, allowed) {
     unknown.forEach((k) => {
       fields[k] = 'unknown field';
     });
-    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields });
+    throw makeError('BAD_REQUEST', 'Invalid request', { fields });
   }
 }
 
@@ -130,33 +124,23 @@ function validateAllowedQueryParams(query, allowed) {
     fields[k] = 'unknown query parameter';
   });
 
-  throw makeError('VALIDATION_ERROR', 'Invalid request', { fields });
+  throw makeError('BAD_REQUEST', 'Invalid request', { fields });
 }
 
 function parseIdParam(value) {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isSafeInteger(n) || n <= 0) {
-    throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { id: 'must be a positive integer' } });
+    throw makeError('BAD_REQUEST', 'Invalid request', { fields: { id: 'must be a positive integer' } });
   }
   return n;
 }
 
-function asyncSafe(handler) {
-  return (req, res) => {
+function safe(handler) {
+  return (req, res, next) => {
     try {
-      handler(req, res);
+      handler(req, res, next);
     } catch (err) {
-      if (err && err.code === 'VALIDATION_ERROR') {
-        return sendError(res, 400, 'BAD_REQUEST', err.message || 'Invalid request', err.details);
-      }
-      if (err && err.code === 'NOT_FOUND') {
-        return sendError(res, 404, 'NOT_FOUND', err.message || 'Not found', err.details);
-      }
-      if (err && err.code === 'CONFLICT') {
-        return sendError(res, 409, 'CONFLICT', err.message || 'Conflict', err.details);
-      }
-      console.error(err);
-      return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Internal Server Error');
+      next(err);
     }
   };
 }
@@ -164,13 +148,13 @@ function asyncSafe(handler) {
 /* GET /api/todos - list with optional filters */
 router.get(
   '/',
-  asyncSafe((req, res) => {
+  safe((req, res) => {
     validateAllowedQueryParams(req.query, ['category', 'priority', 'search']);
 
     const category = normalizeCategory(req.query.category);
 
     if (req.query.search !== undefined && typeof req.query.search !== 'string') {
-      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+      throw makeError('BAD_REQUEST', 'Invalid request', {
         fields: { search: 'must be a string' },
       });
     }
@@ -179,7 +163,7 @@ router.get(
     let priority;
     if (req.query.priority !== undefined) {
       if (typeof req.query.priority !== 'string') {
-        throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { priority: 'must be a string' } });
+        throw makeError('BAD_REQUEST', 'Invalid request', { fields: { priority: 'must be a string' } });
       }
       priority = normalizePriority(req.query.priority);
       // Treat empty string (after trim) as undefined; keep behavior otherwise
@@ -212,13 +196,13 @@ router.get(
 // POST /api/todos - create
 router.post(
   '/',
-  asyncSafe((req, res) => {
+  safe((req, res) => {
     validateAllowedFields(req.body, ['title', 'category', 'priority']);
     const body = assertPlainObject(req.body);
 
     const title = typeof body.title === 'string' ? body.title.trim() : '';
     if (!title) {
-      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+      throw makeError('BAD_REQUEST', 'Invalid request', {
         fields: { title: 'is required and must be a non-empty string' },
       });
     }
@@ -227,7 +211,7 @@ router.post(
 
     const priorityRaw = body.priority === undefined ? 'medium' : body.priority;
     if (typeof priorityRaw !== 'string' || !priorityRaw.trim()) {
-      throw makeError('VALIDATION_ERROR', 'Invalid request', {
+      throw makeError('BAD_REQUEST', 'Invalid request', {
         fields: { priority: 'must be one of: low, medium, high' },
       });
     }
@@ -249,7 +233,7 @@ router.post(
 // PUT /api/todos/reorder - batch update sort order
 router.put(
   '/reorder',
-  asyncSafe((req, res) => {
+  safe((req, res) => {
     validateAllowedFields(req.body, ['orderedIds']);
     const body = assertPlainObject(req.body);
 
@@ -262,7 +246,7 @@ router.put(
     const unknownIds = parsedIds.filter((id) => !currentSet.has(id));
     if (unknownIds.length) {
       // Decision: unknown IDs => 400
-      throw makeError('VALIDATION_ERROR', 'Invalid request', { unknownIds });
+      throw makeError('BAD_REQUEST', 'Invalid request', { unknownIds });
     }
 
     const parsedSet = new Set(parsedIds);
@@ -293,7 +277,7 @@ router.put(
 // PUT /api/todos/:id - update
 router.put(
   '/:id',
-  asyncSafe((req, res) => {
+  safe((req, res) => {
     validateAllowedFields(req.body, ['title', 'completed', 'category', 'priority']);
     const body = assertPlainObject(req.body);
 
@@ -304,11 +288,11 @@ router.put(
     let title = existing.title;
     if (body.title !== undefined) {
       if (typeof body.title !== 'string') {
-        throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { title: 'must be a string' } });
+        throw makeError('BAD_REQUEST', 'Invalid request', { fields: { title: 'must be a string' } });
       }
       const trimmed = body.title.trim();
       if (!trimmed) {
-        throw makeError('VALIDATION_ERROR', 'Invalid request', { fields: { title: 'must be non-empty' } });
+        throw makeError('BAD_REQUEST', 'Invalid request', { fields: { title: 'must be non-empty' } });
       }
       title = trimmed;
     }
@@ -320,7 +304,7 @@ router.put(
     let priority = existing.priority;
     if (body.priority !== undefined) {
       if (typeof body.priority !== 'string' || !body.priority.trim()) {
-        throw makeError('VALIDATION_ERROR', 'Invalid request', {
+        throw makeError('BAD_REQUEST', 'Invalid request', {
           fields: { priority: 'must be one of: low, medium, high' },
         });
       }
@@ -344,7 +328,7 @@ router.put(
 // DELETE /api/todos/:id - delete
 router.delete(
   '/:id',
-  asyncSafe((req, res) => {
+  safe((req, res) => {
     const id = parseIdParam(req.params.id);
     const existing = db.prepare('SELECT id FROM todos WHERE id = ?').get(id);
     if (!existing) throw makeError('NOT_FOUND', 'Todo not found');
