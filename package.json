@@ -1,29 +1,19 @@
 {
   "name": "todo-app",
   "private": true,
-  "workspaces": [
-    "client",
-    "server"
-  ],
+  "workspaces": ["client", "server"],
   "devDependencies": {
     "@playwright/test": "^1.65.1"
   },
   "scripts": {
-    "dev": "node -e \"console.log('Dev runbook:');console.log('  Terminal 1: npm run start:server');console.log('  Terminal 2: npm run start:client');console.log('');console.log('Prod-like local runbook:');console.log('  Terminal 1: npm run build:client');console.log('  Terminal 2: npm run start:prod:server');console.log('  Terminal 3 (optional): npm run preview:client');\"",
     "install:all": "npm ci",
-    "start:server": "npm --workspace server start",
-    "start:client": "npm --workspace client run start",
-    "preview:client": "npm --workspace client run preview",
+    "build": "npm run build --workspace=client",
+    "start:server": "npm run start --workspace=server",
+    "start:client": "npm run dev --workspace=client",
+    "preview:client": "npm run preview --workspace=client",
     "test": "npm run test:server && npm run test:client",
-    "test:server": "npm --workspace server test",
-    "test:client": "npm --workspace client test",
-    "smoke": "node -e \"fetch('http://localhost:3001/api/todos').then(r=>{if(!r.ok) throw new Error('HTTP '+r.status); return r.json()}).then(()=>console.log('SMOKE OK')).catch(e=>{console.error(e); process.exit(1)})\"",
-    "dev:server": "npm --workspace server run dev",
-    "dev:client": "npm --workspace client run dev",
-    "build:client": "npm --workspace client run build",
-    "test:unit": "npm run test:server && npm run test:client",
-    "test:all": "npm run test:server && npm run test:client",
-    "build": "npm --workspace client run build",
-    "test:e2e": "npx playwright test"
+    "test:server": "npm run test --workspace=server",
+    "test:client": "npm run test --workspace=client",
+    "smoke": "node -e \"fetch('http://localhost:3001/api/todos').then(r=>{if(!r.ok) throw new Error('HTTP '+r.status); return r.json()}).then(()=>console.log('SMOKE OK')).catch(e=>{console.error(e); process.exit(1)})\""
   }
 }
