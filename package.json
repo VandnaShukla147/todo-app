@@ -1,5 +1,24 @@
 {
   "name": "todo-app",
   "private": true,
-  "workspaces": ["client", "server"]
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  },
+  "scripts": {
+    "install:all": "npm ci",
+    "build": "npm run build --workspace=client",
+    "start:server": "npm run start --workspace=server",
+    "start:client": "npm run dev --workspace=client",
+    "preview:client": "npm run preview --workspace=client",
+    "test": "npm run test:server && npm run test:client",
+    "test:server": "npm run test --workspace=server",
+    "test:client": "npm run test --workspace=client",
+    "smoke": "node tests/smoke/smoke-check.mjs",
+    "test:unit": "npm run test:server && npm run test:client",
+    "test:e2e": "playwright test"
+  }
 }
