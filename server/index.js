@@ -19,12 +19,21 @@ const asyncHandler = (fn) => (req, res, next) =>
  * Standard schema:
  * { error: { code, message, details? } }
  */
+const STATUS_BY_CODE = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  UNPROCESSABLE_ENTITY: 422,
+};
+
 const normalizeError = (err) => {
   const candidateStatus =
     Number.isInteger(err?.status) ? err.status :
     Number.isInteger(err?.statusCode) ? err.statusCode :
     Number.isInteger(err?.httpStatus) ? err.httpStatus :
-    500;
+    STATUS_BY_CODE[err?.code] ?? 500;
   const status = candidateStatus >= 400 && candidateStatus <= 599 ? candidateStatus : 500;
 
   const standardCodes = new Set([
