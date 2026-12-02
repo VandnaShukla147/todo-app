@@ -7,13 +7,7 @@ const PORT = 3001;
 
 app.use(cors());
 
-app.use(
-  express.json({
-    verify: (req, res, buf) => {
-      req.rawBody = buf;
-    },
-  })
-);
+app.use(express.json());
 
 // JSON parse error handler
 app.use((err, req, res, next) => {
@@ -74,9 +68,7 @@ app.use((err, req, res, next) => {
   const code = providedCode || statusToCode(status);
 
   const providedMessage = isObject && typeof err.message === 'string' ? err.message : undefined;
-  const message = !isServerError
-    ? providedMessage || 'Error'
-    : 'Internal Server Error';
+  const message = !isServerError ? providedMessage || 'Error' : 'Internal Server Error';
 
   const providedDetails = isObject && err.details !== undefined ? err.details : undefined;
 
