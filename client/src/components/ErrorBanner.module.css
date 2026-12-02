@@ -1,0 +1,33 @@
+.banner {
+  border: 1px solid #f5c2c7;
+  background: #f8d7da;
+  color: #842029;
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.title {
+  font-size: 14px;
+}
+
+.message {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.dismiss {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
