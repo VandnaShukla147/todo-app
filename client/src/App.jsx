@@ -6,12 +6,95 @@ import FilterBar from './components/FilterBar';
 import ErrorBanner from './components/ErrorBanner';
 import styles from './App.module.css';
 
+function formatValidationFields(fields) {
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return '';
+  const entries = Object.entries(fields)
+    .map(([key, value]) => {
+      if (value == null) return null;
+      const str = Array.isArray(value)
+        ? value.filter(Boolean).join(', ')
+        : typeof value === 'string'
+          ? value.trim()
+          : String(value);
+      if (!str) return null;
+      return `${key}: ${str}`;
+    })
+    .filter(Boolean);
+
+  return entries.length ? `Validation: ${entries.join('; ')}` : '';
+}
+
+function formatIdList(prefix, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return '';
+  const normalized = ids
+    .map((x) => (typeof x === 'string' || typeof x === 'number' ? String(x) : ''))
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return normalized.length ? `${prefix}: ${normalized.join(',')}` : '';
+}
+
+function safeTrimString(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function messageAlreadyIncludesCode(message, code) {
+  const m = safeTrimString(message);
+  const c = safeTrimString(code);
+  if (!m || !c) return false;
+  // Common patterns: "CODE: ..." or "[CODE] ..." or starts with "CODE " etc.
+  const normalizedMessageStart = m.slice(0, Math.min(m.length, c.length + 4)).toUpperCase();
+  const normalizedCode = c.toUpperCase();
+
+  return (
+    normalizedMessageStart.startsWith(`${normalizedCode}:`) ||
+    normalizedMessageStart.startsWith(`${normalizedCode} -`) ||
+    normalizedMessageStart.startsWith(`${normalizedCode} `) ||
+    normalizedMessageStart.startsWith(`[${normalizedCode}]`) ||
+    normalizedMessageStart.startsWith(`(${normalizedCode})`)
+  );
+}
+
 function toErrorMessage(error) {
+  // Backward compatibility: preserve behavior for plain strings.
   if (typeof error === 'string' && error.trim()) return error.trim();
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = error.message;
-    if (typeof message === 'string' && message.trim()) return message.trim();
+
+  // Prefer ApiError.message when present (but still handle generic Error instances).
+  let message = '';
+  let code = '';
+  let details;
+
+  if (error && typeof error === 'object') {
+    if ('message' in error) message = safeTrimString(error.message);
+    if ('code' in error) code = safeTrimString(error.code);
+    if ('details' in error) details = error.details;
   }
+
+  const parts = [];
+
+  if (message) {
+    if (code && !messageAlreadyIncludesCode(message, code)) {
+      // Only add code when it adds clarity (i.e., not already included).
+      parts.push(`${code}: ${message}`);
+    } else {
+      parts.push(message);
+    }
+  }
+
+  if (details && typeof details === 'object') {
+    const validationSummary = formatValidationFields(details.fields);
+    if (validationSummary) parts.push(validationSummary);
+
+    const unknownIds = formatIdList('Unknown IDs', details.unknownIds);
+    if (unknownIds) parts.push(unknownIds);
+
+    const missingIds = formatIdList('Missing IDs', details.missingIds);
+    if (missingIds) parts.push(missingIds);
+  }
+
+  if (parts.length) return parts.join(' | ');
+
+  // Backward compatibility: unknown errors.
   return 'Something went wrong. Please try again.';
 }
 
