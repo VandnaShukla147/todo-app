@@ -37,7 +37,11 @@ cd todo-app
 npm install
 ```
 
-### Run
+### Run (see runbook)
+
+Local run instructions are maintained in the runbook:
+
+- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
 
 Start the backend and frontend in two separate terminals:
 
@@ -53,9 +57,40 @@ npm run dev
 
 Open **http://localhost:5173** in your browser.
 
+### Test (local)
+
+Canonical local setup and test commands live in:
+
+- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+
+Exact commands used for local verification (do not assume other scripts):
+
+```bash
+# Clean install (repo root)
+npm ci
+
+# Server unit tests (Node test runner)
+cd server
+node --test
+npm test
+
+# Client unit tests
+cd ../client
+npm test
+
+# Playwright E2E
+npx playwright test
+```
+
+> Note: Any Gherkin `.feature` files in the repo are **documentation only** and are not executed as part of the automated test run.
+
 ### Build for Production
 
 ```bash
+# Workspace build (recommended from repo root)
+npm run build --workspace=client
+
+# Or from the client workspace
 cd client
 npm run build
 npm run preview
@@ -92,7 +127,93 @@ todo-app/
 | DELETE | `/api/todos/:id` | Delete a todo |
 | PUT | `/api/todos/reorder` | Batch update sort order |
 
+### Phase 1 behavior (E1/E2/E5)
+
+Phase 1 focuses on baseline SDLC readiness and API/UX stability:
+
+- **E1**: Documented local run/test workflow and traceability artifacts (see sections below and runbook).
+- **E2**: Standardized API error response envelope (see below) for consistent client handling.
+- **E5**: Verified local test execution evidence recorded for the Phase 1 QA branch/commit (human-supervised; not platform-executed).
+
+#### Standard error envelope
+
+When requests fail, the API responds with a consistent JSON envelope. Fields are intended to be stable for client parsing.
+
+```json
+{
+  "error": {
+    "message": "Human-readable error message",
+    "code": "OPTIONAL_MACHINE_CODE",
+    "details": {}
+  }
+}
+```
+
+Notes:
+- HTTP status codes still communicate the primary failure reason (e.g., 400/404/409/500).
+- `code` and `details` are optional and may be omitted when not applicable.
+
 See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database schema, frontend architecture, and development guides.
+
+## Phase 1 SDLC artifacts (E1/E2/E5)
+
+This README documents Phase 1 expectations and evidence without changing the published API surface.
+
+### Tracking
+
+- Jira: **E1**, **E2**, **E5**
+
+### Pull Requests
+
+- PR(s): https://github.com/VandnaShukla147/todo-app/pull/2 (Phase 1 into main), https://github.com/VandnaShukla147/todo-app/pull/3 (QA, runbook and docs into phase1-pipeline-run)
+
+### Verification baseline
+
+- Branch: `phase1-qa-tests`
+- Commit: `5ca9a6f`
+- Evidence type: **human-supervised local execution** (not platform-executed)
+
+## Testing
+
+Canonical local setup and commands live in:
+
+- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+
+### Exact commands (local)
+
+Do not invent other scripts—use these explicit commands and existing package scripts:
+
+```bash
+# Clean install (repo root)
+npm ci
+
+# Server unit tests (Node test runner)
+cd server
+node --test
+npm test
+
+# Client unit tests
+cd ../client
+npm test
+
+# Playwright E2E
+npx playwright test
+
+# Client production build (from repo root)
+cd ..
+npm run build --workspace=client
+```
+
+> Note: Any Gherkin `.feature` files in the repo are **documentation only** and are not executed as part of the automated test run.
+
+### Verified local test evidence (Phase 1)
+
+The following evidence is recorded for `phase1-qa-tests@5ca9a6f` as **human-supervised** local execution:
+
+- Playwright: **10/10** passed
+- Server tests: **13/13** passed
+- Client tests: **5/5** passed
+- Client build: **succeeded** (`npm run build --workspace=client`)
 
 ## License
 
