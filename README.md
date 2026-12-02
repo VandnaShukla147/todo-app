@@ -30,10 +30,9 @@ A full-stack todo list web application with category management, priority levels
 - Node.js >= 18
 - npm >= 9
 
-### Install
+### Install (repo root)
 
 ```bash
-cd todo-app
 npm install
 ```
 
@@ -41,7 +40,7 @@ npm install
 
 Local run instructions are maintained in the runbook:
 
-- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+- Runbook: [RUNBOOK-LOCAL.md](./RUNBOOK-LOCAL.md)
 
 Start the backend and frontend in two separate terminals (recommended):
 
@@ -63,24 +62,21 @@ npm run smoke
 
 ### Test (local)
 
-Canonical local setup and test commands live in:
+Canonical local setup and commands live in:
 
-- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+- Runbook: [RUNBOOK-LOCAL.md](./RUNBOOK-LOCAL.md)
 
-Exact commands used for local verification (do not assume other scripts):
+Run tests from the repo root using workspace scripts (do not assume other scripts):
 
 ```bash
-# Install (repo root)
-npm install
-
-# Run all unit tests + E2E (repo root)
+# Unit tests + E2E (repo root)
 npm run test:all
 
 # E2E (Chrome channel)
 PW_CHANNEL=chrome npm run test:e2e
 ```
 
-> Note: Any Gherkin `.feature` files in the repo are **documentation/specs only** and are not executed by any automated test runner.
+> Known limitation: Any Gherkin `.feature` files in the repo are **documentation/specs only** and are not executed by any automated test runner.
 
 ### Build for Production
 
@@ -88,8 +84,8 @@ PW_CHANNEL=chrome npm run test:e2e
 # Build (repo root)
 npm run build
 
-# Preview (client)
-npm run preview
+# Preview (client workspace)
+npm run preview --workspace=client
 ```
 
 ## Project Structure
@@ -127,15 +123,15 @@ Notes:
 - Reorder errors: **unknown IDs => 400**, **missing IDs => 409**.
 - If behavior diverges from this README, treat it as documentation drift and prefer the implementation + tests as the source of truth.
 
-### Phase 1 behavior (E1/E2/E5)
+## Phase 1 notes (E1/E2/E5)
 
 Phase 1 focuses on baseline SDLC readiness and API/UX stability:
 
-- **E1**: Documented local run/test workflow and traceability artifacts (see sections below and runbook).
+- **E1**: Documented local run/test workflow and traceability artifacts (see runbook).
 - **E2**: Standardized API error response envelope (see below) for consistent client handling.
-- **E5**: Verified local test execution evidence recorded for the Phase 1 QA branch/commit (human-supervised; not platform-executed).
+- **E5**: Test execution evidence is **NOT_VERIFIED** in this README. Do not treat anything below as an execution claim.
 
-#### Standard error envelope
+### Standard error envelope (E2)
 
 When requests fail, the API responds with a consistent JSON envelope. Fields are intended to be stable for client parsing.
 
@@ -157,67 +153,51 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database 
 
 ## Phase 1 SDLC artifacts (E1/E2/E5)
 
-This README documents Phase 1 expectations and evidence without changing the published API surface.
+This README documents Phase 1 expectations and handoff references without changing the published API surface.
 
 ### Tracking
 
 - Jira: **E1**, **E2**, **E5**
 
-### Pull Requests
+### Pull Requests (handoff references; NOT_VERIFIED)
 
-- PR(s): https://github.com/VandnaShukla147/todo-app/pull/2 (Phase 1 into main), https://github.com/VandnaShukla147/todo-app/pull/3 (QA, runbook and docs into phase1-pipeline-run)
+- PR #2 (Phase 1 into `main`): https://github.com/VandnaShukla147/todo-app/pull/2 (**NOT_VERIFIED**)
+- PR #3 (QA/runbook/docs into `phase1-pipeline-run`): https://github.com/VandnaShukla147/todo-app/pull/3 (**NOT_VERIFIED**)
 
-### Verification baseline
+### Branches (handoff references; NOT_VERIFIED)
 
-- Branch: `phase1-qa-tests`
-- Commit: `5ca9a6f`
-- Evidence type: **human-supervised local execution** (not platform-executed)
+- `phase1-qa-tests` (**NOT_VERIFIED**)
+- `phase1-pipeline-run` (**NOT_VERIFIED**)
 
 ## Testing
 
 Canonical local setup and commands live in:
 
-- Runbook: [RUNBOOK-LOCAL-DEPLOY.md](./RUNBOOK-LOCAL-DEPLOY.md)
+- Runbook: [RUNBOOK-LOCAL.md](./RUNBOOK-LOCAL.md)
 
-### Exact commands (local)
+### Commands (local)
 
-Do not invent other scripts—use these explicit commands and existing package scripts:
+Use repo-root workspace scripts where available:
 
 ```bash
 # Clean install (repo root)
 npm ci
 
-# Server unit tests (Node test runner)
-cd server
-node --test
-npm test
+# Unit tests + E2E (repo root)
+npm run test:all
 
-# Client unit tests
-cd ../client
-npm test
+# E2E (Chrome channel)
+PW_CHANNEL=chrome npm run test:e2e
 
-# Playwright E2E
-npx playwright test
-
-# Client production build (from repo root)
-cd ..
+# Client production build
 npm run build --workspace=client
 ```
 
-> Note: Any Gherkin `.feature` files in the repo are **documentation only** and are not executed as part of the automated test run.
+### Playwright assets (present; NOT_EXECUTED)
 
-### Verified local test evidence (Phase 1)
+Playwright E2E assets (tests/config) are present in the repo; however, they are **NOT_EXECUTED** by this README and no test results are claimed here.
 
-**EXECUTED locally (human-supervised)** on:
-- Branch: `phase1-qa-tests`
-- Commit: `5ca9a6f`
-- PR status: **#3** into `phase1-pipeline-run` is **open / not merged**
-
-Results:
-- Playwright: **10/10** passed
-- Server tests: **13/13** passed
-- Client tests: **5/5** passed
-- Client build: **succeeded**
+> Known limitation: Any Gherkin `.feature` files in the repo are **documentation/specs only** and are not executed by any automated test runner.
 
 ## License
 
