@@ -11,20 +11,7 @@ function createHttpError(status, code, message, details) {
   return err;
 }
 
-function respondWithError(res, err) {
-  const status = Number.isInteger(err.status) ? err.status : 500;
-  const code = err.code || (status === 500 ? 'INTERNAL' : 'ERROR');
-  const payload = {
-    error: {
-      code,
-      message: err.message || 'An unexpected error occurred',
-    },
-  };
-  if (err.details !== undefined) payload.error.details = err.details;
-  res.status(status).json(payload);
-}
-
-function wrap(handler) {
+function asyncSafe(handler) {
   return (req, res, next) => {
     try {
       const result = handler(req, res, next);
@@ -84,7 +71,7 @@ function coerceCompleted(value) {
 // GET /api/todos - list with optional filters
 router.get(
   '/',
-  wrap((req, res) => {
+  asyncSafe((req, res) => {
     const allowedQuery = ['category', 'priority', 'search'];
     const unknown = getUnknownKeys(req.query, allowedQuery);
     if (unknown.length) {
@@ -125,7 +112,13 @@ router.get(
 // POST /api/todos - create
 router.post(
   '/',
-  wrap((req, res) => {
+  asyncSafe((req, res) => {
+    const allowedBody = ['title', 'completed', 'category', 'priority'];
+    const unknown = getUnknownKeys(req.body, allowedBody);
+    if (unknown.length) {
+      throw createHttpError(400, 'BAD_REQUEST', 'Unknown body field(s)', { fields: unknown });
+    }
+
     const titleRaw = req.body?.title;
     const title = normalizeTrimmedString(titleRaw);
     if (!title) {
@@ -152,7 +145,7 @@ router.post(
 // PUT /api/todos/reorder - batch update sort order
 router.put(
   '/reorder',
-  wrap((req, res) => {
+  asyncSafe((req, res) => {
     const { orderedIds } = req.body || {};
     if (!Array.isArray(orderedIds)) {
       throw createHttpError(400, 'BAD_REQUEST', 'orderedIds array is required', { field: 'orderedIds' });
@@ -211,7 +204,7 @@ router.put(
 // PUT /api/todos/:id - update
 router.put(
   '/:id',
-  wrap((req, res) => {
+  asyncSafe((req, res) => {
     const id = parsePositiveInt(req.params.id);
     if (!id) {
       throw createHttpError(400, 'BAD_REQUEST', 'Invalid id parameter', { field: 'id' });
@@ -278,7 +271,7 @@ router.put(
 // DELETE /api/todos/:id - delete
 router.delete(
   '/:id',
-  wrap((req, res) => {
+  asyncSafe((req, res) => {
     const id = parsePositiveInt(req.params.id);
     if (!id) {
       throw createHttpError(400, 'BAD_REQUEST', 'Invalid id parameter', { field: 'id' });
@@ -293,11 +286,5 @@ router.delete(
     res.json({ success: true });
   })
 );
-
-// Router-level error handler to enforce envelope
-router.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-  respondWithError(res, err);
-});
 
 module.exports = router;
