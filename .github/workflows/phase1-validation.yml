@@ -1,9 +1,6 @@
 name: Phase 1 validation
 
 on:
-  push:
-    branches:
-      - phase1-pipeline-run
   pull_request:
     branches:
       - main
