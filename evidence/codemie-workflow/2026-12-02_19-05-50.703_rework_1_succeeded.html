@@ -1,0 +1,64 @@
+<p>HANDOFF RECEIVED: Code Review, status COMPLETE, open_issues Blocker (router error envelope drift) + Major (POST unknown fields).</p>
+<h2>Fixes applied (only the review findings)</h2>
+<h3>1) Blocker — eliminate router-level error envelope drift (E1)</h3>
+<p><strong>What changed:</strong> <code>server/routes/todos.js</code>
+- Removed router-local <code>sendError()</code> mapping and the divergent error-normalization behavior by changing <code>asyncSafe()</code> to forward errors to <code>next(err)</code>.
+- Introduced <code>createHttpError(status, code, message, details)</code> so routes can throw errors with <code>err.status</code>, <code>err.code</code>, and optional <code>err.details</code>.
+- Result: <strong><code>server/index.js</code> is now the single normalizer</strong> for <code>{ error: { code, message, details? } }</code>, including “no details for 5xx”.</p>
+<p><strong>Verification:</strong> read-back via GitHub API on branch <code>run/phase1-clean</code><br />
+- https://github.com/VandnaShukla147/todo-app/blob/run/phase1-clean/server/routes/todos.js (sha <strong>33f6ad52f170b39ac4bcce4f27ec09b957e18cfe</strong>) VERIFIED</p>
+<h3>2) Major — POST /api/todos rejects unknown body fields (E2)</h3>
+<p><strong>What changed:</strong> <code>server/routes/todos.js</code>
+- <code>POST /api/todos</code> now checks <code>req.body</code> keys against allowed list and throws <code>400 BAD_REQUEST</code> with <code>details.fields</code> listing unknown keys.</p>
+<p>(Implemented in same file above; verified by the same read-back.)</p>
+<h3>3) Minor — remove unused rawBody capture (as noted)</h3>
+<p><strong>What changed:</strong> <code>server/index.js</code>
+- Removed unused raw-body <code>verify</code> logic (none is present now) while preserving:
+  - <code>express.json()</code> parsing
+  - invalid JSON handler returning <code>{ error: { code:'BAD_REQUEST', message:'Invalid JSON request body' } }</code>
+  - centralized error middleware + 404 envelope</p>
+<p><strong>Verification:</strong> read-back via GitHub API on branch <code>run/phase1-clean</code><br />
+- https://github.com/VandnaShukla147/todo-app/blob/run/phase1-clean/server/index.js (sha <strong>f198fb7cbd0a48f0b1cf8f1addf78ce3b68f535f</strong>) VERIFIED</p>
+<h2>PR update (no new PR opened)</h2>
+<p>Existing PR still open: https://github.com/VandnaShukla147/todo-app/pull/7 (VERIFIED via tool)
+- Added summary comment: https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355610021 (VERIFIED via tool)</p>
+<h2>Commit SHAs (head + changed files)</h2>
+<ul>
+<li>Branch head commit: <strong>f7c18f4fd6903e606fcf8fd72778eab2224e8128</strong> (VERIFIED via git ref read)</li>
+<li>Changed files (content blob SHAs; commit SHAs per-file not available from repo tools):</li>
+<li><code>server/routes/todos.js</code> blob sha <strong>33f6ad52f170b39ac4bcce4f27ec09b957e18cfe</strong></li>
+<li><code>server/index.js</code> blob sha <strong>f198fb7cbd0a48f0b1cf8f1addf78ce3b68f535f</strong></li>
+</ul>
+<h2>Test evidence</h2>
+<p>NOT_EXECUTED (no test runner tool available in this stage):
+- NOT_EXECUTED: <code>npm ci</code>
+- NOT_EXECUTED: <code>npm run test --workspace=server</code>
+- NOT_EXECUTED: <code>npm run test --workspace=client</code>
+- NOT_EXECUTED: <code>npm run build --workspace=client</code></p>
+<p>=== HANDOFF ===
+stage: Implementation Rework 1 (Stage 4R)
+status: COMPLETE
+repo: VandnaShukla147/todo-app
+branch: run/phase1-clean
+jira_keys: TMSDLC-3 (carried; NOT_VERIFIED), TMSDLC-4 (carried; NOT_VERIFIED), TMSDLC-7 (carried; NOT_VERIFIED), TMSDLC-8 (carried; NOT_VERIFIED), TMSDLC-10 (carried; NOT_VERIFIED), TMSDLC-13 (carried; NOT_VERIFIED)
+pr_url: https://github.com/VandnaShukla147/todo-app/pull/7
+confluence: TaskManager Phase 1 - Architecture and Design, page id 884737, https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design
+verdict: n/a
+artifacts: |
+  pr_comment_url: https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355610021 (VERIFIED)
+  branch_head_sha: f7c18f4fd6903e606fcf8fd72778eab2224e8128 (VERIFIED)
+changes_and_decisions: |
+  Updated (via update_file; verified by GitHub contents API):
+  - server/routes/todos.js blob sha=33f6ad52f170b39ac4bcce4f27ec09b957e18cfe (router errors now forwarded to app-level normalizer; POST unknown fields rejected)
+  - server/index.js blob sha=f198fb7cbd0a48f0b1cf8f1addf78ce3b68f535f (removed unused raw body capture; preserved JSON parse error envelope)
+test_evidence: |
+  NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=server | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run build --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: |
+  Remaining code review nits about trailing newlines in client files were not addressed in this pass because they were not part of the “fix only those findings” set provided for this rework stage.
+approval_required: none
+next_stage_needs: |
+  Re-review PR #7 focusing on: (1) router errors now normalized only by server/index.js, (2) POST unknown fields rejection. Run tests locally/CI to provide evidence.
+=== END HANDOFF ===</p>

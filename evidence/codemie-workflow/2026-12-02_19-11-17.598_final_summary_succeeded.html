@@ -1,0 +1,122 @@
+<h2>1) Agents run (by stage)</h2>
+<p>| Stage | Agent | Status | HANDOFF RECEIVED from |
+|---|---|---|---|
+| 1. BA analysis | TaskManager_BA_Assistant | COMPLETE | none (first stage; input is user prompt) |
+| 2. Planning and Jira backlog | (agent not recorded in conversation) | COMPLETE | BA analysis |
+| 3. Architecture and design | (agent not recorded in conversation) | COMPLETE | Planning and Jira backlog |
+| 4. Implementation | (agent not recorded in conversation) | COMPLETE | Architecture and design |
+| 5. Code Review (review 1) | (agent not recorded in conversation) | COMPLETE (verdict CHANGES_REQUIRED) | Implementation |
+| 4R. Implementation Rework 1 (Stage 4R) | (agent not recorded in conversation) | COMPLETE | Code Review (review 1) |
+| 5R. Code Review (re-review 2) | (agent not recorded in conversation) | COMPLETE (verdict APPROVED) | Implementation Rework 1 |
+| 6. QA and test assets | (agent not recorded in conversation) | BLOCKED | Code Review (re-review 2) |
+| 7. Build and local deployment package | (agent not recorded in conversation) | BLOCKED | QA and test assets |
+| 8. Documentation and Confluence | (agent not recorded in conversation) | COMPLETE | Build and local deployment package |
+| 9. Final workflow summary | TaskManager_BA_Assistant | COMPLETE | Documentation and Confluence |</p>
+<p>Stages that did not run: <strong>NONE</strong> (all stages 1–9 appear in the conversation; however, stages 6–7 ran but ended BLOCKED).</p>
+<h2>2) Human gates (pause/resume log expectation)</h2>
+<p>The platform pauses before planning, architecture, implementation, review, QA, build/deploy, documentation, this summary, and each rework/re-review.</p>
+<p>Observed from the conversation (a stage ran ⇒ pause was resumed):
+- Stage 2: resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 3: resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 4: resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 5 (review 1): resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 4R (rework): resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 5R (re-review): resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 6 (QA): resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 7 (Build/deploy pkg): resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 8 (Docs): resumed (approver not recorded in conversation) — confirm in execution history.
+- Stage 9 (Summary): resumed (approver not recorded in conversation) — confirm in execution history.</p>
+<h2>3) Artifacts (only values reported as actual values, not NOT_VERIFIED/none)</h2>
+<h3>Branches</h3>
+<ul>
+<li>Working branch (implementation): <code>run/phase1-clean</code> (reported in multiple handoffs)</li>
+<li>QA/docs branch: <code>phase1-qa-tests</code> (reported in stage 6–8 handoffs)</li>
+</ul>
+<h3>PR</h3>
+<ul>
+<li>PR: https://github.com/VandnaShukla147/todo-app/pull/7 (reported in Stage 4+ handoffs)</li>
+</ul>
+<h3>Commit SHAs (only if explicitly reported)</h3>
+<ul>
+<li><code>run/phase1-clean</code> branch head SHA: <code>fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d</code> (Stage 4)</li>
+<li><code>run/phase1-clean</code> branch head SHA after rework: <code>f7c18f4fd6903e606fcf8fd72778eab2224e8128</code> (Stage 4R)</li>
+</ul>
+<h3>Confluence pages</h3>
+<ul>
+<li>“TaskManager Phase 1 - Architecture and Design” page id <code>884737</code> URL: https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design (Stage 3)</li>
+<li>“TaskManager Phase 1 - Delivery Summary” page id <code>1310721</code> URL: https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary (Stage 8)</li>
+</ul>
+<h3>Jira keys</h3>
+<p>None are included here because every stage that listed Jira keys marked them as <strong>NOT_VERIFIED</strong> in that stage’s handoff.</p>
+<h2>4) Test and CI results (exactly as reported; no inference)</h2>
+<p>No tests were executed by tools in any stage; no HUMAN_SUPPLIED command output was provided.</p>
+<p>Reported test evidence entries (representative; repeated across stages):
+- NOT_EXECUTED: <code>npm ci</code> | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+- NOT_EXECUTED: <code>npm run test --workspace=server</code> | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+- NOT_EXECUTED: <code>npm run test --workspace=client</code> | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+- NOT_EXECUTED: <code>npm run build --workspace=client</code> | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+- NOT_EXECUTED: <code>npm run test:e2e</code> | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a (stages 6–7)</p>
+<p>CI:
+- CI status: <strong>UNVERIFIED</strong> (explicitly stated in review handoffs; no stage read check runs)</p>
+<p>Gherkin:
+- Gherkin features: <strong>not executed</strong> (and Stage 6 QA/test assets was BLOCKED, so runnable E2E assets were not established).</p>
+<h2>5) Review loop (verdicts, rework passes, unresolved findings)</h2>
+<h3>Review 1 (Stage 5)</h3>
+<ul>
+<li>Verdict: <strong>CHANGES_REQUIRED</strong></li>
+<li>Findings (high level):</li>
+<li><strong>Blocker</strong>: router-level error envelope diverged from app-level contract (E1)</li>
+<li><strong>Major</strong>: POST <code>/api/todos</code> did not reject unknown body keys (E2)</li>
+<li>Minor/nits: category query semantics mismatch; unused rawBody capture; missing trailing newlines; dependency check informational</li>
+<li>Evidence artifact: PR comment link reported: https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355569256</li>
+</ul>
+<h3>Rework pass 1 (Stage 4R)</h3>
+<ul>
+<li>Implemented fixes:</li>
+<li>Centralized error normalization to <code>server/index.js</code> by forwarding router errors to app-level middleware</li>
+<li>Added unknown-body-field rejection on POST <code>/api/todos</code></li>
+<li>Removed unused rawBody capture</li>
+</ul>
+<h3>Review 2 (Stage 5R, “re-review 2”)</h3>
+<ul>
+<li>Verdict: <strong>APPROVED</strong></li>
+<li>Remaining items:</li>
+<li><strong>Minor</strong>: category filter normalization semantics vs stored empty-string category</li>
+<li><strong>Nits</strong>: trailing newlines in client files</li>
+<li><strong>Info</strong>: lockfile truncation prevented full dependency verification; run <code>npm ci</code></li>
+</ul>
+<p>Unresolved findings at end of workflow:
+- Minor + nits remain (not blockers), plus no test evidence and CI unverified.</p>
+<h2>6) Incomplete or blocked stages (exact open_issues text)</h2>
+<h3>Stage 6 — QA and test assets (BLOCKED) open_issues</h3>
+<ul>
+<li><code>Cannot verify Playwright wiring because package.json update did not persist after tool-reported success (update_file_taskmanager_git_repository).</code></li>
+<li><code>Base branch has no Playwright setup; canonical setup requires adding @playwright/test + test:e2e script.</code></li>
+</ul>
+<h3>Stage 7 — Build and local deployment package (Stage 7) (BLOCKED) open_issues</h3>
+<ul>
+<li><code>Root package.json update tool reports success but file content remains unchanged on subsequent read; cannot add/verify npm scripts.</code></li>
+<li><code>Cannot comply with "Only commit files you can name with a returned SHA" because this run's tools did not return commit SHAs and runbook file read returned empty content.</code></li>
+</ul>
+<h3>Stage 8 — Documentation and Confluence (COMPLETE) open_issues (still noteworthy)</h3>
+<ul>
+<li><code>Commit SHA for README update not returned by repo write tool; only blob SHA could be verified via GitHub contents API.</code></li>
+</ul>
+<hr />
+<p>OVERALL: INCOMPLETE — Next human action: <strong>run and capture test/CI evidence</strong> for PR https://github.com/VandnaShukla147/todo-app/pull/7 (at minimum <code>npm ci</code>, <code>npm run test --workspace=server</code>, <code>npm run test --workspace=client</code>, <code>npm run build --workspace=client</code>) and decide whether to proceed without Playwright (Stages 6–7 blockers) or authorize/enable verifiable Playwright + <code>test:e2e</code> wiring updates.</p>
+<p>=== HANDOFF ===
+stage: Final workflow summary (Stage 9)
+status: COMPLETE
+repo: VandnaShukla147/todo-app
+branch: phase1-qa-tests
+jira_keys: none
+pr_url: https://github.com/VandnaShukla147/todo-app/pull/7
+confluence: TaskManager Phase 1 - Delivery Summary, page id 1310721, https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary
+verdict: n/a
+artifacts: none
+changes_and_decisions: none
+test_evidence: NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: Stages 6–7 BLOCKED due to inability to persist/verify package.json script updates for Playwright and due to returned-SHA constraint; CI and tests remain UNVERIFIED/NOT_EXECUTED.
+approval_required: none
+next_stage_needs: none
+=== END HANDOFF ===</p>

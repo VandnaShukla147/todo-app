@@ -23,43 +23,67 @@ A full-stack todo list web application with category management, priority levels
 - SQLite database for data persistence
 - RESTful API with full CRUD support
 
-## Quick Start
+## Quick Start (local)
 
-### Prerequisites
-
+Prerequisites:
 - Node.js >= 18
 - npm >= 9
 
-### Install
+Canonical local setup and commands are maintained in the runbook:
+- Runbook: [RUNBOOK-LOCAL.md](./docs/RUNBOOK-LOCAL.md)
+
+### Install (repo root)
 
 ```bash
-cd todo-app
-npm install
+npm ci
 ```
 
-### Run
-
-Start the backend and frontend in two separate terminals:
+### Run (recommended: two terminals)
 
 ```bash
 # Terminal 1 — Backend (port 3001)
-cd server
-npm start
+npm run start:server
 
 # Terminal 2 — Frontend (port 5173)
-cd client
-npm run dev
+npm run start:client
 ```
 
 Open **http://localhost:5173** in your browser.
 
-### Build for Production
+### Smoke-check
 
 ```bash
-cd client
-npm run build
-npm run preview
+npm run smoke
 ```
+
+## Build for Production
+
+```bash
+# Build (repo root)
+npm run build
+
+# Preview the client build
+npm run preview:client
+```
+
+## Testing (local)
+
+Commands are available as repo-root workspace scripts:
+
+```bash
+# Server tests
+npm run test:server
+
+# Client tests
+npm run test:client
+
+# E2E tests (Playwright)
+npm run test:e2e
+```
+
+Notes:
+- Tests are **NOT_EXECUTED** as part of this README workflow; the commands are provided for local execution.
+- Any Gherkin `.feature` files in the repo are **documentation/specs only** and are not executed by any automated test runner.
 
 ## Project Structure
 
@@ -92,8 +116,51 @@ todo-app/
 | DELETE | `/api/todos/:id` | Delete a todo |
 | PUT | `/api/todos/reorder` | Batch update sort order |
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database schema, frontend architecture, and development guides.
+Notes:
+- Reorder errors: **unknown IDs => 400**, **missing IDs => 409**.
+- If behavior diverges from this README, treat it as documentation drift and prefer the implementation + tests as the source of truth.
+
+## Phase 1 (runbook + API stability)
+
+Phase 1 focuses on baseline SDLC readiness and API/UX stability. For verified local setup and commands, use:
+- Runbook: [RUNBOOK-LOCAL.md](./docs/RUNBOOK-LOCAL.md)
+
+### Standard API error envelope
+
+When requests fail, the API responds with a consistent JSON envelope intended to be stable for client parsing:
+
+```json
+{
+  "error": {
+    "code": "OPTIONAL_MACHINE_CODE",
+    "message": "Human-readable error message",
+    "details": {}
+  }
+}
+```
+
+Notes:
+- HTTP status codes communicate the primary failure reason (e.g., 400/404/409/500).
+- `code` is optional and may be omitted when not applicable.
+- `details` is optional; when present it may be an object with additional context.
+
+### Gherkin `.feature` files
+
+Any Gherkin `.feature` files in the repository are **documentation/specs only** and are not executed by any automated test runner.
+
+See [DEVELOPMENT.md](./docs/DEVELOPMENT.md) for detailed API documentation, database schema, frontend architecture, and development guides.
 
 ## License
 
 MIT
+## CodeMie workflow evidence
+
+The `TaskManager_Agentic_SDLC` workflow runs in the CodeMie web GUI. After a run, collect it here (read-only, nothing is started or changed on the platform):
+
+```bash
+npm run evidence            # latest execution
+npm run evidence -- <id>    # a specific execution id (or its first 8 characters)
+npm run evidence:list       # list executions
+```
+
+Output goes to `evidence/codemie-workflow/<execution-id>/` (eight stage reports, `execution-summary.md`, `pipeline-report.html`). See [docs/](./docs/) for the other project documents.

@@ -2,11 +2,11 @@ import styles from './TodoItem.module.css';
 
 const priorityLabels = { high: 'High', medium: 'Med', low: 'Low' };
 
-export default function TodoItem({ todo, onToggle, onDelete, onEdit, dragHandlers }) {
+export default function TodoItem({ todo, onToggle, onDelete, onEdit, dragHandlers, draggable = true }) {
   return (
     <div
       className={`${styles.item} ${todo.completed ? styles.completed : ''}`}
-      draggable
+      draggable={draggable}
       {...dragHandlers}
     >
       <div className={styles.dragHandle}>&#x2630;</div>

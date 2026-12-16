@@ -8,3 +8,10 @@
   padding: 40px 20px;
   font-size: 0.95rem;
 }
+
+
+.reorderHint {
+  margin: 0 0 8px;
+  color: #666;
+  font-size: 0.875rem;
+}

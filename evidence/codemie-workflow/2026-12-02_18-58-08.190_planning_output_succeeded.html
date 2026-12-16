@@ -1,0 +1,136 @@
+<p>HANDOFF RECEIVED: BA analysis, status COMPLETE, open_issues none.</p>
+<h2>1) BA Input Digest (Phase 1 / scope + constraints)</h2>
+<p><strong>Scope (from BA handoff + user scope list):</strong>
+- Epic: <strong>TMSDLC-3</strong> “Phase 1 – API reliability &amp; data integrity (E1/E2/E5 + safety tests)”
+- <strong>E1</strong>: Standard API error envelope (TMSDLC-4)
+- <strong>E2</strong>: Backend validation and input normalization (TMSDLC-7, TMSDLC-8)
+- <strong>E5</strong>: Robust and safe reorder (TMSDLC-10)
+- <strong>Safety tests</strong>: (TMSDLC-13)</p>
+<p><strong>BA gaps referenced:</strong><br />
+- <strong>G1</strong>: Dual error handling (global middleware + route wrapper) can drift<br />
+- <strong>G2</strong>: Error code taxonomy ambiguity between layers<br />
+- <strong>G3</strong>: Reorder semantics need formalization/traceability (400 vs 409, etc.)<br />
+- <strong>G4</strong>: Safety tests exist but need explicit mapping to Phase 1 risks</p>
+<p><strong>Constraints:</strong>
+- Do <strong>not</strong> modify repository in this stage.
+- Must use Jira project <strong>TMSDLC</strong> and epic <strong>TMSDLC-3</strong>.
+- Must <strong>search Jira first</strong>, then <strong>reuse/update</strong>; create only missing.
+- Acceptance criteria must be <strong>published into Jira issue descriptions</strong> in <strong>Given/When/Then</strong>.</p>
+<h2>2) Candidate Enhancements (within approved Phase 1)</h2>
+<p>| ID | Description | Impacted areas | Assumptions |
+|---|---|---|---|
+| E1 | Standardize API error envelope + consistent codes/status | Server middleware + client error display | Client uses stable <code>{error:{code,message,details?}}</code> |
+| E2 | Enforce backend validation and normalize inputs | Server request handling &amp; persistence | Rules align to current fields (todo/title/category/priority/completed) |
+| E5 | Safe, atomic reorder and predictable failures | Server reorder endpoint + client reorder UX | Failures never partially persist changes |
+| Safety | Add regression tests for E1/E2/E5 | Server tests + client tests + Playwright E2E | CI runs these suites |</p>
+<h2>3) Prioritized List (rubric + rationale)</h2>
+<p>Scoring: Value (1–5), Complexity (1–5), Dependencies (1–5), Risk (1–5). Priority favors high value/risk reduction with manageable complexity.</p>
+<p>| Item | Value | Complexity | Dependencies | Risk | Priority | Rationale |
+|---|---:|---:|---:|---:|---|---|
+| E1 error envelope | 5 | 3 | 2 | 5 | P0 | Cross-cutting; reduces support/debug time; prevents inconsistent UX (G1/G2) |
+| E5 safe reorder | 5 | 3 | 2 | 4 | P0 | Data integrity; high user-visible impact; must be atomic and spec’d (G3) |
+| E2 validation | 4 | 2 | 1 | 4 | P0 | Prevents bad data; stabilizes downstream behaviors |
+| Safety tests | 5 | 3 | 3 | 5 | P0 | Required to deliver Phase 1 safely and lock in behaviors (G4); depends on E1/E2/E5 decisions |</p>
+<h2>4) Phased Implementation Plan (Phase 1 roadmap)</h2>
+<h3>Phase 1A — Align error contract + decision points (entry: stories ready; exit: contract unambiguous)</h3>
+<ul>
+<li>Confirm client-visible error code taxonomy (standard set vs allowing domain-specific).</li>
+<li>Confirm reorder error semantics (unknown IDs=400, missing IDs=409, duplicates=400).</li>
+<li>Confirm normalization rules for empty strings (e.g., category).</li>
+</ul>
+<p><strong>Gate:</strong> acceptance criteria for E1/E2/E5 are testable and consistent.</p>
+<h3>Phase 1B — Implement backend behavior + client feedback (entry: contract; exit: all endpoints comply)</h3>
+<ul>
+<li>E1 backend standardization (single path or verified equivalence across both mechanisms).</li>
+<li>E2 validation &amp; normalization implemented consistently for create/update and query params.</li>
+<li>E5 reorder remains atomic and returns standardized errors.</li>
+</ul>
+<p><strong>Gate:</strong> backend unit/integration tests updated/added; client displays usable error messages.</p>
+<h3>Phase 1C — Safety/regression test hardening (entry: behaviors stabilized; exit: CI protects Phase 1)</h3>
+<ul>
+<li>Expand server tests for envelope + reorder invariants.</li>
+<li>Expand client API tests and targeted Playwright E2E coverage for critical flows.</li>
+</ul>
+<p><strong>Exit criteria:</strong> all Phase 1 tests pass in CI (CI is UNVERIFIED in this stage—no tool run).</p>
+<h2>5) Proposed Backlog (Jira maintenance performed)</h2>
+<h3>Jira search results (children under TMSDLC-3)</h3>
+<p>Jira already contains Phase 1 scope issues and supporting tasks under <strong>TMSDLC-3</strong>:
+- Stories: <strong>TMSDLC-4, TMSDLC-7, TMSDLC-8, TMSDLC-10, TMSDLC-13</strong>
+- Tasks: <strong>TMSDLC-26, TMSDLC-27, TMSDLC-28, TMSDLC-29, TMSDLC-30</strong></p>
+<p>These already include Given/When/Then acceptance criteria in their descriptions.</p>
+<h3>Actions taken in Jira (confirmed by Jira)</h3>
+<p>No updates/creates were required to satisfy the instruction “create only what is missing” for E1/E2/E5 + safety tests; therefore <strong>all items are reused as-is</strong>.</p>
+<h4>Confirmed Jira issue table (from Jira API)</h4>
+<p>| Key | Type | Summary | Action |
+|---|---|---|---|
+| TMSDLC-3 | Epic | Phase 1 – API reliability &amp; data integrity (E1/E2/E5 + safety tests) | reused (found via parent refs) |
+| TMSDLC-4 | Story | E1: Standardize API error response shape and status codes | reused |
+| TMSDLC-7 | Story | E2: Enforce backend validation for task create/update and reject invalid input | reused |
+| TMSDLC-8 | Story | E2: Normalize task inputs on write (trim strings, canonicalize enums, defaults) | reused |
+| TMSDLC-10 | Story | E5: Implement robust and safe task reorder API (atomic, validated, predictable) | reused |
+| TMSDLC-13 | Story | Phase 1 Safety: Add automated regression tests for error handling, validation, and reorder | reused |
+| TMSDLC-26 | Task | E1: Implement Express error-handling middleware and consistent error envelope | reused |
+| TMSDLC-27 | Task | E1: Frontend - map API error envelope to user-friendly messages (ErrorBanner) | reused |
+| TMSDLC-28 | Task | E2: Define and document backend validation + normalization rules per field | reused |
+| TMSDLC-29 | Task | E5: Make reorder operation atomic and reject partial updates on failure | reused |
+| TMSDLC-30 | Task | Safety tests: Add Playwright E2E coverage for critical Phase 1 flows | reused |</p>
+<p><strong>Acceptance criteria published:</strong> YES (already present in the Jira issue descriptions for the Phase 1 scope issues listed above; verified via issue GETs for TMSDLC-4/7/8/10/13/26/27/28/29/30).</p>
+<p><strong>jira_issues_created_or_updated:</strong> none (reuse only; Jira confirmed reads)</p>
+<p><strong>jira_issue_keys:</strong> TMSDLC-3, TMSDLC-4, TMSDLC-7, TMSDLC-8, TMSDLC-10, TMSDLC-13, TMSDLC-26, TMSDLC-27, TMSDLC-28, TMSDLC-29, TMSDLC-30</p>
+<p><strong>jira_issue_urls (confirmed):</strong>
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-3
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-4
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-7
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-8
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-10
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-13
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-26
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-27
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-28
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-29
+- https://shuklavandna56.atlassian.net/browse/TMSDLC-30</p>
+<h2>6) Dependency / Risk / Decision Register</h2>
+<p><strong>Dependencies</strong>
+- E1 backend envelope (TMSDLC-26) must land before Safety tests assert envelope (TMSDLC-13).
+- E5 reorder invariants (TMSDLC-29) must land before reorder regression coverage (TMSDLC-13 / TMSDLC-30).
+- Frontend mapping (TMSDLC-27) depends on finalized error code taxonomy (E1 decision).</p>
+<p><strong>Risks</strong>
+- R1 (G1/G2): Two error-normalization paths drift → inconsistent UX. Mitigation: choose one canonical path or enforce strict equivalence with tests.
+- R2 (G3): Reorder failure semantics unclear → client mismatch. Mitigation: lock statuses/details in AC and tests.
+- R3: E2 normalization changes could be backward-incompatible. Mitigation: codify exact normalization and add tests around persisted values.</p>
+<p><strong>Decisions needed (lightweight)</strong>
+- D1: Allowed client-facing <code>error.code</code> set (strict standardized vs allow domain-specific).
+- D2: Finalize 400 vs 409 semantics for reorder “missing ids” (ticket currently suggests 409 may remain).
+- D3: Field normalization rules for empty category / whitespace-only strings.</p>
+<hr />
+<h3>Return requirements (explicit)</h3>
+<ul>
+<li><strong>any failures and exact reason:</strong> none (Jira search and issue reads succeeded)</li>
+</ul>
+<p>=== HANDOFF ===
+stage: Planning and Jira backlog
+status: COMPLETE
+repo: VandnaShukla147/todo-app
+branch: run/phase1-clean
+jira_keys: TMSDLC-3(reused), TMSDLC-4(reused), TMSDLC-7(reused), TMSDLC-8(reused), TMSDLC-10(reused), TMSDLC-13(reused), TMSDLC-26(reused), TMSDLC-27(reused), TMSDLC-28(reused), TMSDLC-29(reused), TMSDLC-30(reused)
+pr_url: none
+confluence: none
+verdict: n/a
+artifacts: jira_search_jql="project = TMSDLC AND (\"Epic Link\" = TMSDLC-3 OR parent = TMSDLC-3)"; jira_issue_reads=[TMSDLC-4,TMSDLC-7,TMSDLC-8,TMSDLC-10,TMSDLC-13,TMSDLC-26,TMSDLC-27,TMSDLC-28,TMSDLC-29,TMSDLC-30]
+changes_and_decisions: |
+  pr_plan:
+    branch: run/phase1-clean
+    base: main
+    draft_pr_title: "Phase 1: Standard error envelope, backend validation/normalization, safe reorder + safety tests"
+    draft_pr_description: |
+      Implements Phase 1 reliability scope under epic TMSDLC-3:
+      - E1: Consistent API error envelope &amp; frontend user feedback
+      - E2: Backend validation and input normalization for todos
+      - E5: Robust, atomic reorder with predictable failures
+      - Safety: Regression coverage (server/client/e2e) to prevent drift
+      Linked Jira: TMSDLC-3, TMSDLC-4, TMSDLC-7, TMSDLC-8, TMSDLC-10, TMSDLC-13, TMSDLC-26, TMSDLC-27, TMSDLC-28, TMSDLC-29, TMSDLC-30
+test_evidence: NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: none
+approval_required: Confirm decisions D1-D3 (error code taxonomy; reorder 400/409 semantics for missing ids; empty category normalization) before implementation stage.
+next_stage_needs: Use Jira backlog under TMSDLC-3 (reused issues + acceptance criteria already in Jira) and pr_plan; implement on branch run/phase1-clean without repo changes in this stage.
+=== END HANDOFF ===</p>
