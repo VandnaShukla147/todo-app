@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskManager_Agentic_SDLC: run report</title>
+<style>
+  :root {
+    --bg: #0f1220; --panel: #171b30; --panel2: #1e2340; --text: #e8eaf6; --muted: #9aa3c7;
+    --line: #2a3057; --ok: #34d399; --warn: #fbbf24; --bad: #f87171; --info: #60a5fa; --accent: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 40px 6vw 28px; background: linear-gradient(135deg, #2b1d5c 0%, #0f1220 70%); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.3px; }
+  header p { margin: 4px 0; color: var(--muted); max-width: 900px; }
+  main { padding: 28px 6vw 60px; max-width: 1280px; margin: 0 auto; }
+  h2 { margin: 36px 0 14px; font-size: 20px; }
+  code { background: var(--panel2); padding: 1px 6px; border-radius: 5px; font-size: 13px; word-break: break-all; }
+  a { color: var(--info); }
+  .banner { margin-top: 18px; padding: 12px 16px; border: 1px solid var(--warn); border-radius: 10px; background: rgba(251,191,36,.08); color: #fde68a; max-width: 900px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .kpi .n { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .kpi .l { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .info { color: var(--info); }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid; white-space: nowrap; }
+  .b-ok { color: var(--ok); border-color: var(--ok); background: rgba(52,211,153,.1); }
+  .b-block { color: var(--warn); border-color: var(--warn); background: rgba(251,191,36,.1); }
+  .b-chg { color: var(--bad); border-color: var(--bad); background: rgba(248,113,113,.1); }
+  .b-apr { color: var(--ok); border-color: var(--ok); background: rgba(52,211,153,.1); }
+  .b-na { color: var(--muted); border-color: var(--line); }
+  .timeline { position: relative; margin-left: 14px; padding-left: 28px; border-left: 2px solid var(--line); }
+  .stage { position: relative; margin-bottom: 16px; }
+  .stage::before { content: ""; position: absolute; left: -37px; top: 20px; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); border: 3px solid var(--bg); }
+  .stage.blocked::before { background: var(--warn); }
+  .stage.nohandoff::before { background: var(--muted); }
+  .stage.loop::before { background: var(--accent); }
+  .stage-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .stage-head h3 { margin: 0; font-size: 16px; }
+  .num { color: var(--muted); font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .bar { height: 6px; background: var(--panel2); border-radius: 4px; margin: 10px 0 2px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--info)); }
+  ul.tight { margin: 8px 0 0; padding-left: 20px; }
+  ul.tight li { margin: 3px 0; }
+  details { margin-top: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13px; }
+  pre { margin: 10px 0 2px; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 ui-monospace, Consolas, monospace; color: #cbd2f0; }
+  .loopbox { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .arrow { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+  .links a { display: block; margin: 4px 0; word-break: break-all; }
+  footer { color: var(--muted); font-size: 13px; padding: 0 6vw 40px; max-width: 1280px; margin: 0 auto; }
+  @media print { body { background: #fff; color: #000; } .card, .tablewrap, details { border-color: #bbb; background: #fff; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>TaskManager_Agentic_SDLC: run report</h1>
+  <p>One recorded CodeMie execution, summarised from the 12 stage exports in <code>evidence/codemie-workflow/</code>. Those exports are the source of truth. This page does not replace them.</p>
+  <p>Workflow <code>3d5edad1-b8f5-4ce4-885e-23280255c8ba</code> · Execution <code>ba21efdf-8da1-4e77-8b94-c5036c75c2fd</code> <span class="badge b-na">id from DEMO_GUIDE.md, NOT_VERIFIED in exports</span></p>
+  <div class="banner"><strong>Overall result: INCOMPLETE.</strong> The final summary stage says so itself. The code was reviewed and approved, but no test or CI evidence exists, and the QA and Build/Deploy stages were blocked.</div>
+</header>
+
+<main>
+  <h2>At a glance</h2>
+  <div class="grid">
+    <div class="card kpi"><div class="n">12</div><div class="l">exports (11 stages + result finalizer)</div></div>
+    <div class="card kpi"><div class="n ok">9</div><div class="l">handoffs COMPLETE</div></div>
+    <div class="card kpi"><div class="n warn">2</div><div class="l">handoffs BLOCKED (QA, Build/Deploy)</div></div>
+    <div class="card kpi"><div class="n info">1</div><div class="l">review loop: CHANGES_REQUIRED → APPROVED</div></div>
+    <div class="card kpi"><div class="n bad">0</div><div class="l">tests or CI results reported as executed</div></div>
+    <div class="card kpi"><div class="n">15m 14s</div><div class="l">span of export timestamps (includes human pauses)</div></div>
+  </div>
+
+  <h2>Review loop</h2>
+  <div class="card">
+    <div class="loopbox">
+      <span class="badge b-na">Implementation</span><span class="arrow">→</span>
+      <span class="badge b-chg">Review 1: CHANGES_REQUIRED</span><span class="arrow">→</span>
+      <span class="badge b-na">Rework 1</span><span class="arrow">→</span>
+      <span class="badge b-apr">Review 2: APPROVED</span>
+    </div>
+    <ul class="tight">
+      <li><strong>Blocker:</strong> router-level error normaliser diverged from <code>server/index.js</code> (code <code>INTERNAL</code>, <code>details</code> on 5xx). Reported fixed in Rework 1.</li>
+      <li><strong>Major:</strong> <code>POST /api/todos</code> did not reject unknown body fields. Reported fixed in Rework 1.</li>
+      <li><strong>Left open at approval:</strong> 1 Minor (category filter semantics), 2 Nits (trailing newlines), 1 Info (lockfile check).</li>
+      <li>The review stages exported as JSON, and the rest as HTML prose. No export exists for a second rework or a third review, so the loop ended after one pass (the reason is NOT_VERIFIED).</li>
+    </ul>
+  </div>
+
+  <h2>Stage timeline</h2>
+  <p class="meta">Times are from the export file names (2026-12-02). Whether they mark the start or the end of a stage is NOT_VERIFIED. The bar shows the gap since the previous export and includes any human-pause time.</p>
+  <div class="timeline">
+
+    <div class="stage card">
+      <div class="stage-head"><span class="num">1</span><h3>BA analysis</h3><span class="badge b-ok">COMPLETE</span><span class="meta">18:57:04</span></div>
+      <ul class="tight">
+        <li>Four gaps with file evidence: G1 (P0) error-layer drift, G2 (P1) code taxonomy, G3 (P1) reorder 400/409, G4 (P2) test traceability.</li>
+        <li>Three clarification questions raised. Branch existence marked NOT_VERIFIED.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: BA analysis
+status: COMPLETE
+branch: run/phase1-clean
+pr_url: none
+verdict: n/a
+approval_required: confirm gap priorities G1-G4 and answer the 3 clarifications
+test_evidence: NOT_EXECUTED</pre></details>
+    </div>
+
+    <div class="stage card">
+      <div class="stage-head"><span class="num">2</span><h3>Planning and Jira backlog</h3><span class="badge b-ok">COMPLETE</span><span class="meta">18:58:08 · +1m 03s</span></div>
+      <div class="bar"><i style="width:37%"></i></div>
+      <ul class="tight">
+        <li>Found 11 existing issues under epic TMSDLC-3: 3, 4, 7, 8, 10, 13, 26, 27, 28, 29, 30.</li>
+        <li><strong>Reuse only.</strong> Nothing created or updated in Jira (reported).</li>
+        <li>Decisions D1–D3 left for a human.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Planning and Jira backlog
+status: COMPLETE
+jira_keys: 11 keys, all "reused"
+pr_url: none
+approval_required: confirm D1-D3 before implementation</pre></details>
+    </div>
+
+    <div class="stage card">
+      <div class="stage-head"><span class="num">3</span><h3>Architecture and design</h3><span class="badge b-ok">COMPLETE</span><span class="meta">19:00:25 · +2m 17s</span></div>
+      <div class="bar"><i style="width:81%"></i></div>
+      <ul class="tight">
+        <li>Error-envelope contract documented. No schema changes.</li>
+        <li>Confluence page <a href="https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design">884737</a> updated (reported version 13).</li>
+        <li>First Confluence PUT failed (<code>"fromFormat" is null</code>); the second succeeded and was read back.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Architecture and design
+status: COMPLETE
+confluence: page id 884737
+open_issues: Confluence PUT intermittently errored once
+approval_required: human review of contracts and 400/409 semantics</pre></details>
+    </div>
+
+    <div class="stage card">
+      <div class="stage-head"><span class="num">4</span><h3>Implementation</h3><span class="badge b-ok">COMPLETE</span><span class="meta">19:03:14 · +2m 49s</span></div>
+      <div class="bar"><i style="width:100%"></i></div>
+      <ul class="tight">
+        <li>7 files reported changed, each with a blob SHA.</li>
+        <li>PR <a href="https://github.com/VandnaShukla147/todo-app/pull/7">#7</a> reported opened, <code>run/phase1-clean</code> → <code>main</code>, head <code>fff21c4</code>.</li>
+        <li>Safety tests (TMSDLC-13) not implemented. Tests NOT_EXECUTED.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Implementation
+status: COMPLETE
+branch: run/phase1-clean
+pr_url: https://github.com/VandnaShukla147/todo-app/pull/7
+artifacts: branch_head_sha fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d, pr_number 7
+open_issues: safety tests (TMSDLC-13) not implemented</pre></details>
+    </div>
+
+    <div class="stage card loop">
+      <div class="stage-head"><span class="num">5</span><h3>Code review</h3><span class="badge b-ok">COMPLETE</span><span class="badge b-chg">CHANGES_REQUIRED</span><span class="meta">19:04:25 · +1m 11s</span></div>
+      <div class="bar"><i style="width:42%"></i></div>
+      <ul class="tight">
+        <li>1 Blocker, 1 Major, plus minors and nits (see the review loop above).</li>
+        <li>PR comment: <a href="https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355569256">7355569256</a>.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Code Review
+status: COMPLETE
+verdict: CHANGES_REQUIRED
+open_issues: Blocker (router error envelope drift); Major (POST unknown fields)</pre></details>
+    </div>
+
+    <div class="stage card loop">
+      <div class="stage-head"><span class="num">6</span><h3>Rework 1</h3><span class="badge b-ok">COMPLETE</span><span class="meta">19:05:50 · +1m 26s</span></div>
+      <div class="bar"><i style="width:51%"></i></div>
+      <ul class="tight">
+        <li>Router errors now forwarded to the central normaliser. Create rejects unknown fields. Unused <code>rawBody</code> removed.</li>
+        <li>New head <code>f7c18f4</code>. PR comment <a href="https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355610021">7355610021</a>.</li>
+        <li>Nits intentionally left. Tests NOT_EXECUTED.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Implementation Rework 1 (Stage 4R)
+status: COMPLETE
+artifacts: branch_head_sha f7c18f4fd6903e606fcf8fd72778eab2224e8128
+  server/routes/todos.js blob 33f6ad52f170b39ac4bcce4f27ec09b957e18cfe
+  server/index.js blob f198fb7cbd0a48f0b1cf8f1addf78ce3b68f535f</pre></details>
+    </div>
+
+    <div class="stage card loop">
+      <div class="stage-head"><span class="num">7</span><h3>Code review (re-review 2)</h3><span class="badge b-ok">COMPLETE</span><span class="badge b-apr">APPROVED</span><span class="meta">19:07:01 · +1m 11s</span></div>
+      <div class="bar"><i style="width:42%"></i></div>
+      <ul class="tight">
+        <li>No Blocker or Major left. CI status UNVERIFIED.</li>
+        <li>PR comment: <a href="https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355637714">7355637714</a>.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Code Review (re-review 2)
+status: COMPLETE
+verdict: APPROVED
+open_issues: Minor category-filter semantics; Nits trailing newlines</pre></details>
+    </div>
+
+    <div class="stage card blocked">
+      <div class="stage-head"><span class="num">8</span><h3>QA and test assets</h3><span class="badge b-block">BLOCKED</span><span class="meta">19:07:59 · +58s</span></div>
+      <div class="bar"><i style="width:34%"></i></div>
+      <ul class="tight">
+        <li>Created branch <code>phase1-qa-tests</code> and <code>playwright.config.js</code>.</li>
+        <li>Update to root <code>package.json</code> reported success but a read-back showed no change (tool <code>update_file_taskmanager_git_repository</code>).</li>
+        <li>No Gherkin or Playwright specs were produced.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: QA and test assets
+status: BLOCKED
+branch: phase1-qa-tests
+approval_required: authorise retry of the package.json update (prefer update_file_diff)
+test_evidence: NOT_EXECUTED (incl. npm run test:e2e)</pre></details>
+    </div>
+
+    <div class="stage card blocked">
+      <div class="stage-head"><span class="num">9</span><h3>Build and local deployment package</h3><span class="badge b-block">BLOCKED</span><span class="meta">19:08:59 · +1m 00s</span></div>
+      <div class="bar"><i style="width:36%"></i></div>
+      <ul class="tight">
+        <li>DEPLOYED: NO. Same <code>package.json</code> persistence problem. The runbook read returned empty.</li>
+        <li>Gave workspace commands that need no new scripts. <code>artifacts: none</code>.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Build and local deployment package (Stage 7)
+status: BLOCKED
+artifacts: none
+open_issues: package.json update does not persist; cannot name returned SHAs</pre></details>
+    </div>
+
+    <div class="stage card">
+      <div class="stage-head"><span class="num">10</span><h3>Documentation and Confluence</h3><span class="badge b-ok">COMPLETE</span><span class="meta">19:10:37 · +1m 38s</span></div>
+      <div class="bar"><i style="width:58%"></i></div>
+      <ul class="tight">
+        <li>README update reported on <code>phase1-qa-tests</code> (blob <code>4b7fe22</code>; no commit SHA returned).</li>
+        <li>Confluence page <a href="https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary">1310721</a> updated (version 4, read back).</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Documentation and Confluence (Stage 8)
+status: COMPLETE
+verdict: APPROVED (carried from Stage 5; NOT_VERIFIED here)
+artifacts: README.md blob 4b7fe2271a57e8f7c9e4edb1387fdf44e2f1721f; Confluence 1310721 v4</pre></details>
+    </div>
+
+    <div class="stage card">
+      <div class="stage-head"><span class="num">11</span><h3>Final summary</h3><span class="badge b-ok">COMPLETE</span><span class="meta">19:11:17 · +40s</span></div>
+      <div class="bar"><i style="width:24%"></i></div>
+      <ul class="tight">
+        <li>Stated OVERALL: INCOMPLETE. Approvers of the human gates are not recorded.</li>
+        <li>Next human action: capture test and CI evidence for PR #7, and decide on Playwright wiring.</li>
+      </ul>
+      <details><summary>Handoff fields</summary><pre>stage: Final workflow summary (Stage 9)
+status: COMPLETE
+jira_keys: none
+open_issues: stages 6-7 BLOCKED; CI and tests UNVERIFIED / NOT_EXECUTED</pre></details>
+    </div>
+
+    <div class="stage card nohandoff">
+      <div class="stage-head"><span class="num">12</span><h3>Result finalizer</h3><span class="badge b-na">no handoff block</span><span class="meta">19:12:18 · +1m 01s</span></div>
+      <div class="bar"><i style="width:36%"></i></div>
+      <ul class="tight">
+        <li>Consolidates the previous outputs. It flags the reorder response-shape inconsistency (see below).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Discrepancies found</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Finding</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Reorder response: BA and Architecture say <code>{ success, todos, orderedIds }</code>; Implementation says <code>{ success: true }</code>.</td><td><span class="badge b-block">unresolved in exports</span></td></tr>
+      <tr><td>2</td><td>Implementation claimed create rejects unknown fields; review 1 found it did not.</td><td><span class="badge b-ok">fixed in rework 1 (reported)</span></td></tr>
+      <tr><td>3</td><td>Jira keys read as confirmed in Planning, then carried as NOT_VERIFIED, then <code>none</code> in the final handoff.</td><td><span class="badge b-block">NOT_VERIFIED</span></td></tr>
+      <tr><td>4</td><td>Code is on <code>run/phase1-clean</code>; QA, build and docs worked on <code>phase1-qa-tests</code>.</td><td><span class="badge b-na">noted</span></td></tr>
+      <tr><td>5</td><td>No export shows a passing test or CI result. DEMO_GUIDE.md says the PR check is green.</td><td><span class="badge b-block">NOT_VERIFIED from exports</span></td></tr>
+      <tr><td>6</td><td>DEMO_GUIDE.md says "about 500 lines, 9 commits"; the exports give only 7 files and 2 head SHAs.</td><td><span class="badge b-block">NOT_VERIFIED</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Links reported by the stages</h2>
+  <div class="card links">
+    <a href="https://github.com/VandnaShukla147/todo-app/pull/7">GitHub PR #7</a>
+    <a href="https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design">Confluence: Architecture and Design (884737)</a>
+    <a href="https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary">Confluence: Delivery Summary (1310721)</a>
+    <a href="https://shuklavandna56.atlassian.net/browse/TMSDLC-3">Jira epic TMSDLC-3</a>
+    <span class="meta">These links come from the stage handoffs and were not re-checked when this report was built.</span>
+  </div>
+
+  <h2>Not available in the exports</h2>
+  <div class="card">
+    <ul class="tight">
+      <li>Workflow YAML, state transitions and <code>interrupt_before</code> settings.</li>
+      <li>Which assistant ran most stages (only stages 1 and 11 are named).</li>
+      <li>Who resumed each human gate, and when.</li>
+      <li>Stage start times, token usage and raw tool-call logs.</li>
+    </ul>
+  </div>
+</main>
+<footer>Built from <code>evidence/codemie-workflow/*.html</code>. Companion document: <code>PIPELINE.md</code>. Nothing was re-run, and nothing was written to Jira, Confluence or GitHub.</footer>
+</body>
+</html>

@@ -1,0 +1,473 @@
+<h2>0) Initial user task / context</h2>
+<ul>
+<li>User provided branch and scope only (no questions asked):</li>
+<li><code>DEMO_BRANCH=run/phase1-clean</code></li>
+<li>Phase 1 scope under Jira epic <strong>TMSDLC-3</strong>:<ul>
+<li><strong>E1</strong> = standard API error envelope (<strong>TMSDLC-4</strong>)</li>
+<li><strong>E2</strong> = backend validation + input normalization (<strong>TMSDLC-7</strong>, <strong>TMSDLC-8</strong>)</li>
+<li><strong>E5</strong> = safe, atomic reorder (<strong>TMSDLC-10</strong>)</li>
+<li>Safety tests (<strong>TMSDLC-13</strong>)</li>
+</ul>
+</li>
+<li>Constraint: “No local test results exist for this run.”</li>
+</ul>
+<hr />
+<h2>1) Assistant output #1 — BA analysis (TaskManager_BA_Assistant)</h2>
+<h3>Inputs acknowledged</h3>
+<ul>
+<li>Branch: <code>run/phase1-clean</code> (explicitly marked NOT_VERIFIED for git existence).</li>
+<li>Scope: E1/E2/E5 + safety tests; epic TMSDLC-3; no local test results.</li>
+</ul>
+<h3>Repo inspection (files cited)</h3>
+<ul>
+<li><code>server/index.js</code></li>
+<li><code>server/routes/todos.js</code></li>
+<li>CI workflow: <code>.github/workflows/phase1-validation.yml</code></li>
+<li>Mentioned tests exist in tree (examples):</li>
+<li><code>server/routes/__tests__/todos.validation.test.js</code></li>
+<li><code>client/src/api/__tests__/...</code></li>
+</ul>
+<h3>Key findings (evidence-based)</h3>
+<ul>
+<li>Express API server with <code>/api/todos</code> routes, JSON parsing (<code>server/index.js</code>, <code>server/routes/todos.js</code>).</li>
+<li><strong>E1</strong>: Standard error envelope appears implemented in two places:</li>
+<li>Global error middleware in <code>server/index.js</code> (envelope <code>{ error: { code, message, details? } }</code>)</li>
+<li>Route wrapper functions in <code>server/routes/todos.js</code> (<code>asyncSafe()</code> and <code>sendError()</code>).</li>
+<li><strong>E2</strong>: Validation/normalization in routes:</li>
+<li>Allowed fields, allowed query params, ID parsing, list parsing for reorder, category normalization, priority normalization, completed coercion.</li>
+<li><strong>E5</strong>: Reorder endpoint uses <code>db.transaction()</code> (atomic batch update) and returns <code>{ success, todos, orderedIds }</code>.</li>
+<li>CI exists and runs server tests, client API tests, and client build.</li>
+</ul>
+<h3>Gaps identified (prioritized)</h3>
+<ul>
+<li><strong>G1 (P0)</strong>: Risk of drift: two error normalization paths (global vs route-level).</li>
+<li><strong>G2 (P1)</strong>: Error code taxonomy ambiguity (<code>VALIDATION_ERROR</code> internal vs standardized response codes).</li>
+<li><strong>G3 (P1)</strong>: Reorder behavior split between 400 and 409; needs formalized acceptance criteria/traceability.</li>
+<li><strong>G4 (P2)</strong>: Tests exist but traceability to Phase 1 items isn’t explicit in docs.</li>
+</ul>
+<h3>Clarification questions raised</h3>
+<ol>
+<li>E1: Should <code>error.code</code> be restricted to standardized set or allow domain-specific codes?</li>
+<li>E5: Confirm semantics (unknown IDs=400, missing IDs=409).</li>
+<li>E2: Should empty-string category be stored as <code>''</code> or normalized differently?</li>
+</ol>
+<h3>Test evidence stated</h3>
+<ul>
+<li><strong>NOT_EXECUTED</strong>: <code>npm ci</code> etc.; no commit SHA; no runner identified.</li>
+</ul>
+<h3>Handoff summary</h3>
+<ul>
+<li>Stage: BA analysis COMPLETE.</li>
+<li>Next stage needs: draft requirements under epic TMSDLC-3 using gaps; do not assume tests exist.</li>
+</ul>
+<hr />
+<h2>2) Assistant output #2 — Planning &amp; Jira backlog</h2>
+<h3>Scope restated</h3>
+<ul>
+<li>E1/E2/E5 + safety tests under epic <strong>TMSDLC-3</strong>.</li>
+<li>Constraints: no repo modification at this stage; search Jira first; AC must be in Jira as Given/When/Then.</li>
+</ul>
+<h3>Claimed Jira search results (issues reused, no creates/updates)</h3>
+<ul>
+<li>Epic: <strong>TMSDLC-3</strong></li>
+<li>Stories reused:</li>
+<li><strong>TMSDLC-4</strong> (E1 error envelope)</li>
+<li><strong>TMSDLC-7</strong> (E2 validation)</li>
+<li><strong>TMSDLC-8</strong> (E2 normalization)</li>
+<li><strong>TMSDLC-10</strong> (E5 reorder)</li>
+<li><strong>TMSDLC-13</strong> (Safety tests)</li>
+<li>Tasks reused:</li>
+<li><strong>TMSDLC-26</strong> (E1 server middleware/envelope)</li>
+<li><strong>TMSDLC-27</strong> (Frontend error banner mapping)</li>
+<li><strong>TMSDLC-28</strong> (Document validation/normalization rules)</li>
+<li><strong>TMSDLC-29</strong> (Atomic reorder)</li>
+<li><strong>TMSDLC-30</strong> (Playwright E2E coverage)</li>
+<li>Stated: acceptance criteria already present in Jira descriptions for these items.</li>
+</ul>
+<h3>Provided Jira URLs</h3>
+<ul>
+<li><code>https://shuklavandna56.atlassian.net/browse/TMSDLC-3</code> … through TMSDLC-30.</li>
+</ul>
+<h3>Risks &amp; decisions logged</h3>
+<ul>
+<li>Decisions needed:</li>
+<li>D1 error code taxonomy,</li>
+<li>D2 reorder 400/409 semantics,</li>
+<li>D3 empty category normalization.</li>
+</ul>
+<h3>Test evidence stated</h3>
+<ul>
+<li><strong>NOT_EXECUTED</strong> for all commands.</li>
+</ul>
+<h3>Handoff</h3>
+<ul>
+<li>Stage: Planning COMPLETE.</li>
+<li>Next: proceed to implementation after confirming D1–D3.</li>
+</ul>
+<hr />
+<h2>3) Assistant output #3 — Architecture &amp; Design + Confluence update</h2>
+<h3>Repo files explicitly read (evidence)</h3>
+<ul>
+<li><code>server/index.js</code></li>
+<li><code>server/routes/todos.js</code></li>
+<li><code>server/db.js</code></li>
+<li><code>client/src/api/http.js</code></li>
+<li><code>client/src/components/ErrorBanner.jsx</code></li>
+</ul>
+<h3>Architecture summary</h3>
+<ul>
+<li>Client: React+Vite; server: Express; DB: SQLite via better-sqlite3.</li>
+<li>“To-be” design: keep same success payloads; standardize error envelope and behaviors; strengthen validation; ensure reorder atomic; add tests.</li>
+</ul>
+<h3>API contracts documented</h3>
+<ul>
+<li>Success endpoints listed (GET/POST/PUT/DELETE, reorder).</li>
+<li>Error envelope shape documented:
+  <code>json
+  { "error": { "code": "...", "message": "...", "details": {} } }</code></li>
+<li>“details only for 4xx; never for 5xx.”</li>
+<li>Invalid JSON should produce <code>400 BAD_REQUEST</code> with message “Invalid JSON request body.”</li>
+<li>Reorder semantics documented as assumptions (unknown IDs→400; missing IDs→409).</li>
+</ul>
+<h3>Confluence publishing (reported)</h3>
+<ul>
+<li>Updated page: <strong>“TaskManager Phase 1 - Architecture and Design”</strong></li>
+<li><strong>Page ID:</strong> <code>884737</code></li>
+<li>URL: <code>https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design</code></li>
+<li>Reported an initial PUT failed with <code>fromFormat is null</code>, then succeeded; version noted as 13.</li>
+</ul>
+<h3>Test evidence</h3>
+<ul>
+<li><strong>NOT_EXECUTED</strong>.</li>
+</ul>
+<h3>Handoff</h3>
+<ul>
+<li>Stage: Architecture COMPLETE.</li>
+<li>Open issue: Confluence API intermittently errored once.</li>
+<li>Approval required: human review of contracts and semantics.</li>
+</ul>
+<hr />
+<h2>4) Assistant output #4 — Implementation (created PR #7)</h2>
+<h3>Claimed server changes (E1/E2/E5)</h3>
+<ul>
+<li><code>server/index.js</code>:</li>
+<li>invalid JSON → 400 envelope</li>
+<li>404 envelope includes details <code>{path, method}</code></li>
+<li>normalize thrown errors into standard envelope</li>
+<li>export <code>app</code> for tests; <code>listen()</code> when run directly</li>
+<li><code>server/routes/todos.js</code>:</li>
+<li>GET rejects unknown query params</li>
+<li>normalizes category/search, canonicalizes/validates priority</li>
+<li>create/update validates + rejects unknown body keys (later corrected—review found create didn’t)</li>
+<li>validates <code>id</code></li>
+<li>uses standard error envelope</li>
+<li>Reorder endpoint:</li>
+<li>validates <code>orderedIds</code>, coerces to positive ints, rejects invalid/duplicates with 400</li>
+<li>unknown IDs → 400 with <code>{unknownIds}</code></li>
+<li>missing IDs/partial list → 409 with details including counts and <code>missingIds</code></li>
+<li>uses <code>db.transaction</code> atomicity</li>
+<li>returns <code>{ success: true }</code> (note: earlier BA observed it returned <code>{ success, todos, orderedIds }</code>; this implementation summary says backward compatible but response shape changed per the assistant’s text—no later correction shown in conversation)</li>
+</ul>
+<h3>Frontend changes claimed</h3>
+<ul>
+<li>Added/updated:</li>
+<li><code>client/src/api/http.js</code> (<code>apiFetch</code>, <code>ApiError</code>, parses standard envelope)</li>
+<li><code>client/src/api/todos.js</code> to use <code>apiFetch</code></li>
+<li><code>client/src/components/ErrorBanner.jsx</code> and CSS module</li>
+<li><code>client/src/App.jsx</code> to catch errors and render banner</li>
+</ul>
+<h3>Verified file list with blob SHAs (as stated by assistant)</h3>
+<ul>
+<li><code>server/index.js</code> blob <strong>2e67f97104dbc8dc7e8e11d4a9fb68466fef67bd</strong></li>
+<li><code>server/routes/todos.js</code> blob <strong>6b391b46dcca13140be7076d379cc1cc8b6122f3</strong></li>
+<li><code>client/src/api/http.js</code> blob <strong>1ec513698e9cec785ce2920f80ec007b66a0aaa9</strong></li>
+<li><code>client/src/api/todos.js</code> blob <strong>f923f775197b883512a15f71eb7cedcd6b15b5f4</strong></li>
+<li><code>client/src/components/ErrorBanner.jsx</code> blob <strong>e68f735879186ff93b16d282075e14ed199a7011</strong></li>
+<li><code>client/src/components/ErrorBanner.module.css</code> blob <strong>0d033e063fc10c4f163c7a820fe12d8d21324b87</strong></li>
+<li><code>client/src/App.jsx</code> blob <strong>a2990d33f9c86bdec02a129351268e3d529a75fd</strong></li>
+</ul>
+<h3>PR created</h3>
+<ul>
+<li>Branch head SHA (reported): <strong>fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d</strong></li>
+<li>PR <strong>#7</strong> created and verified:</li>
+<li>URL: https://github.com/VandnaShukla147/todo-app/pull/7</li>
+<li>base: <code>main</code>, head: <code>run/phase1-clean</code></li>
+</ul>
+<h3>Tests</h3>
+<ul>
+<li><strong>NOT_EXECUTED</strong> for server/client/build/e2e.</li>
+</ul>
+<h3>Handoff</h3>
+<ul>
+<li>Stage: Implementation COMPLETE.</li>
+<li>Open issue flagged by assistant: safety tests (TMSDLC-13) not implemented yet.</li>
+</ul>
+<hr />
+<h2>5) Assistant output #5 — Code Review (verdict CHANGES_REQUIRED)</h2>
+<h3>Verdict</h3>
+<ul>
+<li><code>{ "verdict": "CHANGES_REQUIRED" }</code></li>
+</ul>
+<h3>Findings (with severities)</h3>
+<p><strong>Blocker</strong>
+- <code>server/routes/todos.js</code> has router-level error normalizer (<code>respondWithError()</code> and <code>router.use((err,...))</code>) diverging from <code>server/index.js</code> contract:
+  - emits <code>code: 'INTERNAL'</code> for 500s and includes <code>details</code> for 5xx (violates E1 “no details on 5xx” and standardized codes).
+- Recommended fix:
+  - remove router-level handler and let errors bubble to global middleware, OR
+  - make router normalization identical and strip details for 5xx.</p>
+<p><strong>Major</strong>
+- POST <code>/api/todos</code> does not reject unknown body fields (E2 violation).
+  - Fix: add allowed-keys check and return 400 with details.</p>
+<p><strong>Minor</strong>
+- Category query normalization inconsistency vs write normalization:
+  - Query treats whitespace-only as undefined/no filter, while writes allow empty string.</p>
+<p><strong>Minor</strong>
+- <code>server/index.js</code> rawBody capture unused; remove verify hook.</p>
+<p><strong>Nits</strong>
+- Missing trailing newline in <code>client/src/App.jsx</code> and <code>client/src/api/todos.js</code>.</p>
+<p><strong>Info</strong>
+- Dependency/lock verification truncated; run <code>npm ci</code>.</p>
+<h3>Artifacts</h3>
+<ul>
+<li>PR review comment link: https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355569256</li>
+</ul>
+<h3>Tests/CI</h3>
+<ul>
+<li>All <strong>NOT_EXECUTED</strong>, CI <strong>UNVERIFIED</strong>.</li>
+</ul>
+<h3>Next steps requested</h3>
+<ul>
+<li>Apply fixes on <code>run/phase1-clean</code> and update PR #7; then run tests for evidence.</li>
+</ul>
+<hr />
+<h2>6) Assistant output #6 — Implementation Rework 1 (fixes for review)</h2>
+<h3>Fixes applied</h3>
+<p><strong>Blocker fix (E1)</strong>
+- <code>server/routes/todos.js</code>:
+  - Removed router-local mapping; changed <code>asyncSafe()</code> to forward errors via <code>next(err)</code>.
+  - Added <code>createHttpError(status, code, message, details)</code> to throw structured errors.
+  - Goal: <code>server/index.js</code> becomes single normalizer; “no details for 5xx”.</p>
+<p><strong>Major fix (E2)</strong>
+- <code>POST /api/todos</code> now rejects unknown body keys and returns 400 with <code>details.fields</code>.</p>
+<p><strong>Minor fix</strong>
+- <code>server/index.js</code> removed unused rawBody capture (verify callback).</p>
+<h3>Verified reads/blobs and branch head (as reported)</h3>
+<ul>
+<li><code>server/routes/todos.js</code> blob <strong>33f6ad52f170b39ac4bcce4f27ec09b957e18cfe</strong></li>
+<li><code>server/index.js</code> blob <strong>f198fb7cbd0a48f0b1cf8f1addf78ce3b68f535f</strong></li>
+<li>Branch head SHA after rework: <strong>f7c18f4fd6903e606fcf8fd72778eab2224e8128</strong></li>
+<li>PR comment posted: https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355610021</li>
+</ul>
+<h3>Tests</h3>
+<ul>
+<li><strong>NOT_EXECUTED</strong>.</li>
+</ul>
+<h3>Open issue</h3>
+<ul>
+<li>Nits (trailing newlines) not addressed in this pass.</li>
+</ul>
+<hr />
+<h2>7) Assistant output #7 — Code Review re-review 2 (verdict APPROVED)</h2>
+<h3>Verdict</h3>
+<ul>
+<li><code>{ "verdict": "APPROVED" }</code></li>
+</ul>
+<h3>Remaining findings</h3>
+<p><strong>Minor</strong>
+- Category filter semantics: GET category uses trimming behavior (whitespace → no filter) while stored empty-string category exists; cannot filter specifically for empty string unless API supports <code>?category=</code> semantics.</p>
+<p><strong>Nits</strong>
+- Missing trailing newline at EOF in:
+  - <code>client/src/api/todos.js</code>
+  - <code>client/src/App.jsx</code></p>
+<p><strong>Info</strong>
+- Lockfile truncation prevents dependency verification; run <code>npm ci</code>.</p>
+<h3>Artifacts</h3>
+<ul>
+<li>Files reviewed with blob SHAs:</li>
+<li><code>server/index.js</code> @ <code>f198fb7cbd0a48f0b1cf8f1addf78ce3b68f535f</code></li>
+<li><code>server/routes/todos.js</code> @ <code>33f6ad52f170b39ac4bcce4f27ec09b957e18cfe</code></li>
+<li><code>client/src/api/todos.js</code> @ <code>f923f775197b883512a15f71eb7cedcd6b15b5f4</code></li>
+<li><code>client/src/App.jsx</code> @ <code>a2990d33f9c86bdec02a129351268e3d529a75fd</code></li>
+<li>PR comment: https://github.com/VandnaShukla147/todo-app/pull/7#issuecomment-7355637714</li>
+<li>Tests still <strong>NOT_EXECUTED</strong>, CI <strong>UNVERIFIED</strong>.</li>
+</ul>
+<hr />
+<h2>8) Assistant output #8 — QA/Test assets (Stage 6) — BLOCKED</h2>
+<h3>What the assistant attempted/observed</h3>
+<ul>
+<li>Tried to create canonical Playwright setup and specs, but found:</li>
+<li>No existing Playwright config/dependency/script in repo:<ul>
+<li>no <code>playwright.config.js</code> (initially)</li>
+<li>no <code>@playwright/test</code></li>
+<li>no <code>test:e2e</code> script</li>
+</ul>
+</li>
+<li>Tooling inconsistency reported:</li>
+<li>Created branch <code>phase1-qa-tests</code> (confirmed).</li>
+<li>Created <code>playwright.config.js</code> (confirmed).</li>
+<li>Attempted to update root <code>package.json</code> to add <code>test:e2e</code> and <code>@playwright/test</code>; tool reported success but subsequent read showed <strong>package.json unchanged</strong>.</li>
+</ul>
+<h3>Blocker reason stated</h3>
+<ul>
+<li>Cannot generate runnable Playwright specs per required canonical setup without verifiable <code>package.json</code> updates.</li>
+</ul>
+<h3>Tool cited</h3>
+<ul>
+<li><code>update_file_taskmanager_git_repository</code> (reported “success” but changes not present on read).</li>
+<li>Suggested retry with <code>update_file_diff_taskmanager_git_repository</code>.</li>
+</ul>
+<h3>Artifacts listed</h3>
+<ul>
+<li>Branch created: <code>phase1-qa-tests</code></li>
+<li>File created: <code>playwright.config.js</code> (no SHA provided here)</li>
+</ul>
+<h3>Test evidence</h3>
+<ul>
+<li>All <strong>NOT_EXECUTED</strong> including <code>npm run test:e2e</code>.</li>
+</ul>
+<hr />
+<h2>9) Assistant output #9 — Build &amp; local deployment package (Stage 7) — BLOCKED</h2>
+<h3>Requirements vs reality</h3>
+<ul>
+<li>Stage requirement: add/verify build and local-deploy npm scripts + runbook; “only commit files you can name with a returned SHA.”</li>
+<li>Assistant again stated it cannot meet this because:</li>
+<li>Root <code>package.json</code> updates don’t persist/verify (same issue).</li>
+<li>Repo tools didn’t provide commit SHAs for created runbook and file reads were empty (so cannot list returned SHAs).</li>
+</ul>
+<h3>Commands suggested (workspaces, no new scripts)</h3>
+<ul>
+<li>Install: <code>npm ci</code></li>
+<li>Build client: <code>npm run build --workspace=client</code></li>
+<li>Start server/client:</li>
+<li><code>npm run start --workspace=server</code></li>
+<li><code>npm run preview --workspace=client</code></li>
+<li>Dev:</li>
+<li><code>npm run dev --workspace=server</code></li>
+<li><code>npm run dev --workspace=client</code></li>
+<li>Smoke curl:</li>
+<li>GET <code>/api/todos</code></li>
+<li>POST <code>/api/todos</code> with <code>{"title":"Smoke test"}</code></li>
+</ul>
+<h3>Blockers restated</h3>
+<ul>
+<li><code>package.json</code> edits not persisting despite tool success message.</li>
+<li>Cannot comply with returned-SHA constraint.</li>
+</ul>
+<hr />
+<h2>10) Assistant output #10 — Documentation &amp; Confluence (Stage 8) — COMPLETE</h2>
+<h3>README changes (reported)</h3>
+<ul>
+<li>Updated <code>README.md</code> on branch <code>phase1-qa-tests</code>:</li>
+<li>Use <code>npm ci</code> from repo root.</li>
+<li>Use npm workspace commands.</li>
+<li>Added “Test (NOT_EXECUTED)” section (no claims of passing).</li>
+<li>Added “API Errors (Phase 1)” section documenting envelope and referencing:<ul>
+<li><code>server/index.js</code></li>
+<li><code>server/routes/todos.js</code></li>
+</ul>
+</li>
+<li>Added development notes marking branch/PR/CI as NOT_VERIFIED to avoid overclaiming.</li>
+</ul>
+<h3>Verification evidence</h3>
+<ul>
+<li>README blob SHA (reported, verified via GitHub contents API):</li>
+<li><code>README.md</code> blob <strong>4b7fe2271a57e8f7c9e4edb1387fdf44e2f1721f</strong></li>
+</ul>
+<h3>Confluence publishing (reported)</h3>
+<ul>
+<li>Updated existing page: <strong>“TaskManager Phase 1 - Delivery Summary”</strong></li>
+<li>Page id: <strong>1310721</strong></li>
+<li>URL: https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary</li>
+<li>Content updates included:</li>
+<li>Scope E1/E2/E5 + safety tests</li>
+<li>Traceability keys (not re-verified here)</li>
+<li>Verified PR link: PR #7</li>
+<li>Architecture page reference (id 884737)</li>
+<li>Review verdict (carried as APPROVED but marked NOT_VERIFIED in this stage)</li>
+<li>QA and CI status: NOT_EXECUTED / NOT_VERIFIED</li>
+</ul>
+<h3>Open issue</h3>
+<ul>
+<li>Commit SHA for README update not returned; only blob SHA available.</li>
+</ul>
+<hr />
+<h2>11) Assistant output #11 — Final workflow summary (Stage 9)</h2>
+<h3>What it summarized (key points)</h3>
+<ul>
+<li>Listed all stages 1–9; noted stages 6–7 ran but ended <strong>BLOCKED</strong>.</li>
+<li>Confirmed primary PR: https://github.com/VandnaShukla147/todo-app/pull/7</li>
+<li>Branches involved:</li>
+<li><code>run/phase1-clean</code> (implementation)</li>
+<li><code>phase1-qa-tests</code> (QA/docs work)</li>
+<li>Commit SHAs reported earlier:</li>
+<li><code>fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d</code> (pre-rework head)</li>
+<li><code>f7c18f4fd6903e606fcf8fd72778eab2224e8128</code> (post-rework head)</li>
+<li>Confluence pages:</li>
+<li>Architecture page id <code>884737</code></li>
+<li>Delivery Summary page id <code>1310721</code></li>
+<li>Test/CI:</li>
+<li>No executed tests; all entries NOT_EXECUTED; CI UNVERIFIED.</li>
+<li>Review loop:</li>
+<li>Review 1: CHANGES_REQUIRED (Blocker E1 drift; Major E2 create unknown fields)</li>
+<li>Rework 1 applied fixes</li>
+<li>Review 2: APPROVED with minor/nits.</li>
+<li>Explicitly recorded blockers for stages 6–7:</li>
+<li>inability to persist/verify <code>package.json</code> edits for Playwright and scripts</li>
+<li>“returned SHA” constraint preventing claiming committed artifacts.</li>
+</ul>
+<h3>Overall status stated</h3>
+<ul>
+<li>“OVERALL: INCOMPLETE” because QA/build script wiring and test evidence are missing, despite PR approval.</li>
+</ul>
+<hr />
+<h2>12) Consolidated inventory of concrete file paths mentioned (fetched/changed/created)</h2>
+<h3>Read/inspected (at least once)</h3>
+<ul>
+<li><code>server/index.js</code></li>
+<li><code>server/routes/todos.js</code></li>
+<li><code>server/db.js</code></li>
+<li><code>.github/workflows/phase1-validation.yml</code></li>
+<li><code>client/src/api/http.js</code></li>
+<li><code>client/src/components/ErrorBanner.jsx</code></li>
+<li><code>client/src/api/todos.js</code></li>
+<li><code>client/src/App.jsx</code></li>
+<li>Mentioned tests exist:</li>
+<li><code>server/routes/__tests__/todos.validation.test.js</code></li>
+<li><code>client/src/api/__tests__/http.test.js</code></li>
+<li><code>client/src/api/__tests__/todos.test.js</code></li>
+</ul>
+<h3>Added/updated in implementation (as claimed, with blob SHAs provided)</h3>
+<ul>
+<li><code>server/index.js</code> (blobs: <code>2e67...</code> then <code>f198...</code>)</li>
+<li><code>server/routes/todos.js</code> (blobs: <code>6b39...</code> then <code>33f6...</code>)</li>
+<li><code>client/src/api/http.js</code> (blob <code>1ec5...</code>)</li>
+<li><code>client/src/api/todos.js</code> (blob <code>f923...</code>)</li>
+<li><code>client/src/components/ErrorBanner.jsx</code> (blob <code>e68f...</code>)</li>
+<li><code>client/src/components/ErrorBanner.module.css</code> (blob <code>0d03...</code>)</li>
+<li><code>client/src/App.jsx</code> (blob <code>a299...</code>)</li>
+</ul>
+<h3>QA attempt (created)</h3>
+<ul>
+<li><code>playwright.config.js</code> (created on <code>phase1-qa-tests</code>; no SHA recorded)</li>
+</ul>
+<h3>Docs</h3>
+<ul>
+<li><code>README.md</code> updated on <code>phase1-qa-tests</code> (blob <code>4b7fe2...</code>)</li>
+</ul>
+<hr />
+<h2>13) Key unresolved items for future work (derived strictly from conversation)</h2>
+<ol>
+<li><strong>Run tests and capture evidence</strong>:</li>
+<li><code>npm ci</code></li>
+<li><code>npm run test --workspace=server</code></li>
+<li><code>npm run test --workspace=client</code></li>
+<li><code>npm run build --workspace=client</code></li>
+<li>Verify CI checks for PR #7 (not done in conversation).</li>
+<li><strong>Playwright/E2E &amp; QA assets remain blocked</strong>:</li>
+<li>Need verifiable edits to root <code>package.json</code> to add <code>@playwright/test</code> and <code>test:e2e</code> (or decide to defer Playwright).</li>
+<li>Tooling inconsistency: update tool claims success but read shows unchanged file.</li>
+<li>Minor/nits (optional):</li>
+<li>Category filter semantics for empty string category.</li>
+<li>Add trailing newlines to <code>client/src/api/todos.js</code> and <code>client/src/App.jsx</code>.</li>
+</ol>
+<p>This summary captures each assistant’s output, decisions, artifacts, file paths, links, and the exact points where the workflow was blocked.</p>

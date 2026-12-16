@@ -19,6 +19,9 @@
     "test:client": "npm run test --workspace=client",
     "smoke": "node tests/smoke/smoke-check.mjs",
     "test:unit": "npm run test:server && npm run test:client",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "evidence": "node scripts/evidence-collector/collect.mjs",
+    "evidence:list": "node scripts/evidence-collector/collect.mjs --list",
+    "evidence:test": "node --test scripts/evidence-collector/test/collector.test.mjs"
   }
 }

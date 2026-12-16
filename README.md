@@ -30,7 +30,7 @@ Prerequisites:
 - npm >= 9
 
 Canonical local setup and commands are maintained in the runbook:
-- Runbook: [RUNBOOK-LOCAL.md](./RUNBOOK-LOCAL.md)
+- Runbook: [RUNBOOK-LOCAL.md](./docs/RUNBOOK-LOCAL.md)
 
 ### Install (repo root)
 
@@ -123,7 +123,7 @@ Notes:
 ## Phase 1 (runbook + API stability)
 
 Phase 1 focuses on baseline SDLC readiness and API/UX stability. For verified local setup and commands, use:
-- Runbook: [RUNBOOK-LOCAL.md](./RUNBOOK-LOCAL.md)
+- Runbook: [RUNBOOK-LOCAL.md](./docs/RUNBOOK-LOCAL.md)
 
 ### Standard API error envelope
 
@@ -148,8 +148,19 @@ Notes:
 
 Any Gherkin `.feature` files in the repository are **documentation/specs only** and are not executed by any automated test runner.
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for detailed API documentation, database schema, frontend architecture, and development guides.
+See [DEVELOPMENT.md](./docs/DEVELOPMENT.md) for detailed API documentation, database schema, frontend architecture, and development guides.
 
 ## License
 
 MIT
+## CodeMie workflow evidence
+
+The `TaskManager_Agentic_SDLC` workflow runs in the CodeMie web GUI. After a run, collect it here (read-only, nothing is started or changed on the platform):
+
+```bash
+npm run evidence            # latest execution
+npm run evidence -- <id>    # a specific execution id (or its first 8 characters)
+npm run evidence:list       # list executions
+```
+
+Output goes to `evidence/codemie-workflow/<execution-id>/` (eight stage reports, `execution-summary.md`, `pipeline-report.html`). See [docs/](./docs/) for the other project documents.

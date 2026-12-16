@@ -7,3 +7,5 @@ server/todos.db-wal
 .DS_Store
 playwright-report/
 test-results/
+workflow-definition.yaml
+.env.codemie

@@ -55,7 +55,9 @@ todo-app/
 ├── package.json                # Root config (npm workspaces)
 ├── package-lock.json
 ├── README.md                   # Project overview
-├── DEVELOPMENT.md              # This document
+├── docs/                       # Project docs (DEVELOPMENT.md is this document)
+├── scripts/evidence-collector/ # Read-only CodeMie execution evidence collector
+├── evidence/codemie-workflow/  # Collected CodeMie execution evidence
 │
 ├── client/                     # Frontend
 │   ├── package.json

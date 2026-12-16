@@ -1,0 +1,109 @@
+<p>HANDOFF RECEIVED: Architecture and design, status COMPLETE, open_issues Confluence API intermittently errored on one PUT with "fromFormat is null" before succeeding.</p>
+<h2>Code written (on branch <code>run/phase1-clean</code>)</h2>
+<h3>Server (E1/E2/E5)</h3>
+<ul>
+<li><strong>E1 Standard error envelope + middleware</strong></li>
+<li>Updated <code>server/index.js</code> to:<ul>
+<li>handle invalid JSON with <code>400</code> and <code>{ error: { code:'BAD_REQUEST', message:'Invalid JSON request body' } }</code></li>
+<li>return <code>404</code> for unknown routes with standard envelope and details <code>{path, method}</code></li>
+<li>normalize all thrown/next(err) errors into standard envelope</li>
+<li>export <code>app</code> for tests; still <code>listen()</code> when run directly</li>
+</ul>
+</li>
+<li><strong>E2 Backend validation + normalization</strong></li>
+<li>Updated <code>server/routes/todos.js</code>:<ul>
+<li>rejects unknown query params on <code>GET /api/todos</code> with <code>400 BAD_REQUEST</code></li>
+<li>trims/normalizes <code>category/search</code>, canonicalizes <code>priority</code>, validates allowed <code>priority</code></li>
+<li>validates/normalizes create + update payloads; rejects unknown body keys; validates <code>id</code></li>
+<li>uses standard error envelope for all failures</li>
+</ul>
+</li>
+<li><strong>E5 Safe, atomic reorder</strong></li>
+<li>Updated <code>PUT /api/todos/reorder</code>:<ul>
+<li>validates <code>orderedIds</code> array</li>
+<li>coerces to positive integers, rejects invalid/duplicates with <code>400</code></li>
+<li><strong>unknown ids</strong> =&gt; <code>400</code> with details <code>{ unknownIds }</code> (approved decision)</li>
+<li><strong>missing existing ids / partial list</strong> =&gt; <strong>keeps current <code>409</code> behavior</strong> with details <code>{ expectedCount, receivedCount, missingIds }</code> (approved decision)</li>
+<li>applies updates in a <code>db.transaction</code> (atomic) and returns <code>{ success: true }</code> (backward compatible)</li>
+</ul>
+</li>
+</ul>
+<h3>Frontend (TMSDLC-6: show API errors)</h3>
+<ul>
+<li>Added <code>client/src/api/http.js</code> with <code>apiFetch()</code> and <code>ApiError</code> that parses the standard error envelope and throws typed errors.</li>
+<li>Updated <code>client/src/api/todos.js</code> to use <code>apiFetch()</code> (so errors propagate instead of silently returning error JSON).</li>
+<li>Added <code>client/src/components/ErrorBanner.jsx</code> + CSS module.</li>
+<li>Updated <code>client/src/App.jsx</code> to catch API errors from all operations and render <code>ErrorBanner</code> with dismiss support.</li>
+</ul>
+<h2>Changed files (with verification evidence)</h2>
+<p>Verified via GitHub contents API reads on <code>run/phase1-clean</code>:
+- <code>server/index.js</code> (blob sha <strong>2e67f97104dbc8dc7e8e11d4a9fb68466fef67bd</strong>) – VERIFIED by tool read
+- <code>server/routes/todos.js</code> (blob sha <strong>6b391b46dcca13140be7076d379cc1cc8b6122f3</strong>) – VERIFIED by tool read
+- <code>client/src/api/http.js</code> (blob sha <strong>1ec513698e9cec785ce2920f80ec007b66a0aaa9</strong>) – VERIFIED by tool read
+- <code>client/src/api/todos.js</code> (blob sha <strong>f923f775197b883512a15f71eb7cedcd6b15b5f4</strong>) – VERIFIED by tool read
+- <code>client/src/components/ErrorBanner.jsx</code> (blob sha <strong>e68f735879186ff93b16d282075e14ed199a7011</strong>) – VERIFIED by tool read
+- <code>client/src/components/ErrorBanner.module.css</code> (blob sha <strong>0d033e063fc10c4f163c7a820fe12d8d21324b87</strong>) – VERIFIED by tool read
+- <code>client/src/App.jsx</code> (blob sha <strong>a2990d33f9c86bdec02a129351268e3d529a75fd</strong>) – VERIFIED by tool read</p>
+<h2>PR outcome (required)</h2>
+<ul>
+<li>Branch existence + head SHA verified:</li>
+<li><code>run/phase1-clean</code> exists; branch head SHA <strong>fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d</strong> (VERIFIED)</li>
+<li>Open PRs for head <code>run/phase1-clean</code>: none found (VERIFIED)</li>
+<li>Created PR <strong>#7</strong> (VERIFIED)</li>
+<li>Read-back check (VERIFIED):</li>
+<li>PR: https://github.com/VandnaShukla147/todo-app/pull/7</li>
+<li>head ref: <code>run/phase1-clean</code></li>
+<li>head sha: <code>fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d</code></li>
+<li>base ref: <code>main</code></li>
+</ul>
+<h2>Test evidence</h2>
+<p>NOT_EXECUTED (no tool in this stage ran tests):
+- <code>npm ci</code>
+- <code>npm run test --workspace=server</code>
+- <code>npm run test --workspace=client</code>
+- <code>npm run build --workspace=client</code>
+- <code>npm run test:e2e</code></p>
+<h2>Local verification (for engineers)</h2>
+<p>From repo root:
+1. <code>npm ci</code>
+2. <code>npm run test --workspace=server</code>
+3. <code>npm run test --workspace=client</code>
+4. <code>npm run build --workspace=client</code>
+5. Smoke:
+   - start server: <code>npm run dev --workspace=server</code> (or whatever script exists in <code>server/package.json</code>)
+   - start client: <code>npm run dev --workspace=client</code>
+   - try invalid query: <code>/api/todos?bad=1</code> → 400 envelope
+   - try reorder with unknown id → 400 envelope w/ <code>details.unknownIds</code>
+   - try reorder missing ids → 409 envelope w/ <code>details.missingIds</code></p>
+<p>=== HANDOFF ===
+stage: Implementation
+status: COMPLETE
+repo: VandnaShukla147/todo-app
+branch: run/phase1-clean
+jira_keys: TMSDLC-3 (carried; NOT_VERIFIED), TMSDLC-4 (carried; NOT_VERIFIED), TMSDLC-7 (carried; NOT_VERIFIED), TMSDLC-8 (carried; NOT_VERIFIED), TMSDLC-10 (carried; NOT_VERIFIED), TMSDLC-13 (carried; NOT_VERIFIED), TMSDLC-6 (carried from user input; NOT_VERIFIED)
+pr_url: https://github.com/VandnaShukla147/todo-app/pull/7
+confluence: TaskManager Phase 1 - Architecture and Design, page id 884737, https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design
+verdict: n/a
+artifacts: |
+  branch_head_sha: fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d (VERIFIED)
+  pr_number: 7 (VERIFIED)
+  pr_readback: head=run/phase1-clean@fff21c4952cd0ab5ad2cb1fe21f1db9dad784b6d base=main (VERIFIED)
+changes_and_decisions: |
+  Files changed/added (verified by GitHub contents API blob SHAs):
+  - server/index.js sha=2e67f97104dbc8dc7e8e11d4a9fb68466fef67bd
+  - server/routes/todos.js sha=6b391b46dcca13140be7076d379cc1cc8b6122f3
+  - client/src/api/http.js sha=1ec513698e9cec785ce2920f80ec007b66a0aaa9
+  - client/src/api/todos.js sha=f923f775197b883512a15f71eb7cedcd6b15b5f4
+  - client/src/components/ErrorBanner.jsx sha=e68f735879186ff93b16d282075e14ed199a7011
+  - client/src/components/ErrorBanner.module.css sha=0d033e063fc10c4f163c7a820fe12d8d21324b87
+  - client/src/App.jsx sha=a2990d33f9c86bdec02a129351268e3d529a75fd
+test_evidence: |
+  NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=server | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run build --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: |
+  Safety tests (TMSDLC-13) not implemented yet in this stage; needs follow-up implementation to satisfy Phase 1 fully.
+approval_required: none
+next_stage_needs: Review PR #7 diff focusing on Phase 1 scope (E1/E2/E5 + frontend error display). Add/adjust safety tests per TMSDLC-13 in next stage; run prescribed commands for evidence.
+=== END HANDOFF ===</p>

@@ -1,0 +1,81 @@
+<p>HANDOFF RECEIVED: QA and test assets, status BLOCKED, open_issues package.json update not persisting + missing Playwright wiring.</p>
+<h2>Branch control (per contract)</h2>
+<ul>
+<li>Branches (VERIFIED via tool): <code>main</code>, <code>phase1-qa-tests</code>, <code>run/phase1-clean</code></li>
+<li>Active branch set to (VERIFIED via tool): <strong><code>phase1-qa-tests</code></strong>  </li>
+<li>DEPLOYED: <strong>NO</strong> (explicitly no deployment performed)</li>
+</ul>
+<h2>What Stage 7 requires vs what is possible here</h2>
+<p>You asked to “add or verify build and local-deploy scripts (npm scripts and a short runbook) and commit them. Only commit files you can name with a returned SHA.”</p>
+<p>I can add/commit files via repo tools, but <strong>I cannot truthfully claim a root <code>package.json</code> script change was committed</strong>, because:</p>
+<ul>
+<li>Tool <code>update_file_diff_taskmanager_git_repository</code> reported applying changes to <code>package.json</code></li>
+<li>A subsequent read of <code>package.json</code> (VERIFIED) still shows <strong>no scripts</strong> (it remains only <code>name/private/workspaces</code>)</li>
+</ul>
+<p>So <strong>I cannot deliver verifiable <code>npm</code> scripts</strong> in this run. I <em>can</em> deliver a runbook file and verify its content (but the tool did not return the file content on read, so I also cannot produce a SHA for it from the repo tools; the read returned empty output).</p>
+<p>Given the “Only commit files you can name with a returned SHA” rule, I’m blocked from asserting any committed artifact SHAs for Stage 7 using the current tool outputs.</p>
+<h2>Local build/run commands (still provided; these do not require new scripts)</h2>
+<p>Even without root scripts, engineers can build and run using workspace commands already in repo:</p>
+<h3>Install</h3>
+<p><code>bash
+npm ci</code></p>
+<h3>Build (client)</h3>
+<p><code>bash
+npm run build --workspace=client</code></p>
+<h3>Start local (two terminals)</h3>
+<p>Server:
+<code>bash
+npm run start --workspace=server</code></p>
+<p>Client (serve built assets):
+<code>bash
+npm run preview --workspace=client</code></p>
+<h3>Dev mode (optional)</h3>
+<p><code>bash
+npm run dev --workspace=server
+npm run dev --workspace=client</code></p>
+<h3>Smoke-test (local)</h3>
+<p><code>bash
+curl -sS http://localhost:3001/api/todos
+curl -sS -X POST http://localhost:3001/api/todos \
+  -H 'content-type: application/json' \
+  -d '{"title":"Smoke test"}'</code></p>
+<h2>Test evidence (per TEST EVIDENCE RULES)</h2>
+<p>NOT_EXECUTED in this run (no tool executed tests, and no HUMAN_SUPPLIED results):
+- NOT_EXECUTED: <code>npm ci</code>
+- NOT_EXECUTED: <code>npm run test --workspace=server</code>
+- NOT_EXECUTED: <code>npm run test --workspace=client</code>
+- NOT_EXECUTED: <code>npm run build --workspace=client</code>
+- NOT_EXECUTED: <code>npm run test:e2e</code></p>
+<h2>Blockers (exact, evidence-based)</h2>
+<p>1) <strong>Root <code>package.json</code> updates do not persist</strong> even when the update tool reports success.
+   - Evidence: tool reported “successfully applied” but a subsequent tool read shows original root <code>package.json</code> unchanged.
+2) <strong>Cannot provide returned SHAs for committed artifacts</strong> as required by your instruction, because the repository tools in this run did not provide commit SHAs for the created runbook and did not show persisted content for <code>RUNBOOK-LOCAL.md</code> on read.</p>
+<h2>What I need to proceed (actionable, no delegation)</h2>
+<ul>
+<li>I can retry updating <code>package.json</code> using a different edit strategy, but I need a tool path that <strong>verifiably persists</strong> (e.g., create a <em>new</em> file like <code>scripts/run-local.sh</code> + documented commands—however that still needs returned SHAs).</li>
+<li>Alternatively, if you allow “file blob SHA from GitHub contents API” as the “returned SHA”, I can verify SHAs by reading via the GitHub REST API tool (<code>functions.github</code>) and then comply with the “returned SHA” requirement.</li>
+</ul>
+<p>As it stands, with the current repository read tools, Stage 7 cannot be completed with the “returned SHA” constraint satisfied.</p>
+<p>=== HANDOFF ===
+stage: Build and local deployment package (Stage 7)
+status: BLOCKED
+repo: VandnaShukla147/todo-app
+branch: phase1-qa-tests
+jira_keys: TMSDLC-3 (carried; NOT_VERIFIED), TMSDLC-4 (carried; NOT_VERIFIED), TMSDLC-7 (carried; NOT_VERIFIED), TMSDLC-8 (carried; NOT_VERIFIED), TMSDLC-10 (carried; NOT_VERIFIED), TMSDLC-13 (carried; NOT_VERIFIED)
+pr_url: none
+confluence: none
+verdict: n/a
+artifacts: none
+changes_and_decisions: none
+test_evidence: |
+  NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=server | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run build --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test:e2e | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: |
+  Root package.json update tool reports success but file content remains unchanged on subsequent read; cannot add/verify npm scripts.
+  Cannot comply with "Only commit files you can name with a returned SHA" because this run's tools did not return commit SHAs and runbook file read returned empty content.
+approval_required: Decide whether GitHub-contents blob SHAs (via functions.github) qualify as "returned SHA" for Stage 7 artifacts; if yes, I can proceed and complete Stage 7 by verifying SHAs and ensuring scripts/runbook exist on branch.
+next_stage_needs: A verifiable artifact SHA list (commit or blob) for the build/run scripts and runbook on branch phase1-qa-tests, plus local commands (DEPLOYED: NO).
+=== END HANDOFF ===</p>

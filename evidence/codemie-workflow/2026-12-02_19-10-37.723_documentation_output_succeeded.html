@@ -1,0 +1,86 @@
+<p>HANDOFF RECEIVED: Build and local deployment package (Stage 7), status BLOCKED, open_issues package.json update persistence / returned SHA constraint.</p>
+<h2>Documentation Impact Summary</h2>
+<ul>
+<li><strong>README.md</strong> needed updates to reflect Phase 1 conventions evidenced in repo: npm workspaces usage, standard API error envelope, and explicit <strong>NOT_EXECUTED</strong> test status per TEST EVIDENCE RULES.</li>
+<li><strong>Confluence</strong>: “TaskManager Phase 1 - Delivery Summary” existed and contained outdated/unverified PR references. It needed updating with <strong>verified</strong> PR info (PR #7) and current branch context (<code>phase1-qa-tests</code>), while keeping other items marked <strong>NOT_VERIFIED</strong> where we did not verify them in this stage.</li>
+</ul>
+<h2>Files to Create/Update</h2>
+<ul>
+<li><code>README.md</code> → Update setup/run/test instructions and add Phase 1 API error notes; ensure test status is documented as NOT_EXECUTED.</li>
+</ul>
+<h2>Proposed Content (implemented in-repo)</h2>
+<h3>README.md (updated)</h3>
+<p>Key updates (verified via GitHub contents API):
+- Setup switched to <code>npm ci</code> from repo root.
+- Run commands use npm workspace invocation (<code>npm --workspace server start</code>, <code>npm --workspace client run dev</code>).
+- Added <strong>Test (NOT_EXECUTED)</strong> section; no claims of passing tests.
+- Added “API Errors (Phase 1)” section documenting the error envelope shape and pointing to <code>server/index.js</code> and <code>server/routes/todos.js</code>.
+- Added “Development Notes” section explicitly marking branch/PR/CI as NOT_VERIFIED in README (to avoid accidental overclaims).</p>
+<p><strong>Verification evidence:</strong> README on <code>phase1-qa-tests</code> has blob SHA <code>4b7fe2271a57e8f7c9e4edb1387fdf44e2f1721f</code> (VERIFIED via GitHub contents API).</p>
+<h2>Confluence Publishing (required)</h2>
+<h3>Action performed</h3>
+<ul>
+<li>Searched SD space for page titled <strong>“TaskManager Phase 1 - Delivery Summary”</strong> (found existing page).</li>
+<li>Updated that page (storage format HTML) to:</li>
+<li>List scope E1/E2/E5 + safety tests</li>
+<li>Provide traceability Jira keys (carried, marked NOT_VERIFIED in this stage)</li>
+<li>Provide <strong>verified</strong> PR link: <strong>PR #7</strong></li>
+<li>Reference architecture page (carried) and stack confirmed by repo</li>
+<li>Record review verdict (carried from Stage 5 handoff)</li>
+<li>Record QA status as <strong>NOT_EXECUTED</strong>, CI status NOT_VERIFIED</li>
+<li>Record README update performed in this stage</li>
+<li>Known limitations: no test evidence; earlier page had unverified PR refs now corrected to tool-verified PR #7 only</li>
+</ul>
+<h3>Read-back verification</h3>
+<ul>
+<li>Page updated to version 4 and read back successfully.</li>
+</ul>
+<p><strong>confluence_page_id:</strong> <code>1310721</code><br />
+<strong>confluence_page_url:</strong> https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary<br />
+<strong>published:</strong> true</p>
+<h2>Evidence Traceability</h2>
+<ul>
+<li>README workspace commands (<code>npm ci</code>, <code>npm --workspace ...</code>) → <code>.github/workflows/phase1-validation.yml</code> (uses <code>npm ci</code> + workspace tests/build), existing <code>DEVELOPMENT.md</code> command patterns, and monorepo workspaces evidenced in docs.</li>
+<li>Error envelope shape and “no details on 5xx” → <code>server/index.js</code> <code>normalizeError()</code> and middleware.</li>
+<li>Reorder semantics reference (without asserting 400/409 specifics in README) → <code>server/routes/todos.js</code> and <code>DEVELOPMENT.md</code> (reorder section).</li>
+<li>Test status <strong>NOT_EXECUTED</strong> → user input (“No local test results exist”) + no tool-run test output in this stage.</li>
+<li>PR #7 verified → GitHub API GET <code>/pulls/7</code> (this stage).</li>
+<li>Delivery Summary Confluence page existence/update + id/url → Confluence search + GET + PUT + read-back (this stage).</li>
+</ul>
+<h2>TEST EVIDENCE (rules applied)</h2>
+<ul>
+<li>NOT_EXECUTED: <code>npm ci</code> | exit code n/a | passed/failed/total n/a | commit SHA tested n/a | who ran it n/a</li>
+<li>NOT_EXECUTED: <code>npm run test --workspace=server</code> | exit code n/a | passed/failed/total n/a | commit SHA tested n/a | who ran it n/a</li>
+<li>NOT_EXECUTED: <code>npm run test --workspace=client</code> | exit code n/a | passed/failed/total n/a | commit SHA tested n/a | who ran it n/a</li>
+<li>NOT_EXECUTED: <code>npm run build --workspace=client</code> | exit code n/a | passed/failed/total n/a | commit SHA tested n/a | who ran it n/a</li>
+</ul>
+<h2>Missing Information / Follow-ups</h2>
+<ul>
+<li><strong>Commit SHA for README change</strong>: the repo tool used to update README did not provide a commit SHA. I can only provide the <strong>blob SHA</strong> from GitHub contents API (VERIFIED).</li>
+<li>CI/check runs for PR #7 are <strong>NOT_VERIFIED</strong> in this stage (no checks API call performed).</li>
+<li>Jira key verification is <strong>NOT_VERIFIED</strong> in this stage (not queried via Jira tool).</li>
+</ul>
+<p>=== HANDOFF ===
+stage: Documentation and Confluence (Stage 8)
+status: COMPLETE
+repo: VandnaShukla147/todo-app
+branch: phase1-qa-tests
+jira_keys: TMSDLC-3 (carried; NOT_VERIFIED), TMSDLC-4 (carried; NOT_VERIFIED), TMSDLC-7 (carried; NOT_VERIFIED), TMSDLC-8 (carried; NOT_VERIFIED), TMSDLC-10 (carried; NOT_VERIFIED), TMSDLC-13 (carried; NOT_VERIFIED), TMSDLC-26 (carried; NOT_VERIFIED), TMSDLC-27 (carried; NOT_VERIFIED), TMSDLC-28 (carried; NOT_VERIFIED), TMSDLC-29 (carried; NOT_VERIFIED), TMSDLC-30 (carried; NOT_VERIFIED)
+pr_url: https://github.com/VandnaShukla147/todo-app/pull/7
+confluence: TaskManager Phase 1 - Delivery Summary, page id 1310721, https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/1310721/TaskManager+Phase+1+-+Delivery+Summary
+verdict: APPROVED (carried from Stage 5 handoff; NOT_VERIFIED here)
+artifacts: |
+  repo_file_updated: README.md (verified blob sha 4b7fe2271a57e8f7c9e4edb1387fdf44e2f1721f on branch phase1-qa-tests)
+  confluence_page_updated: 1310721 (version 4) (VERIFIED) 
+changes_and_decisions: |
+  README.md updated to use npm ci + workspace commands; added Phase 1 API error envelope notes; explicitly marked tests NOT_EXECUTED.
+test_evidence: |
+  NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=server | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run test --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+  NOT_EXECUTED: npm run build --workspace=client | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: |
+  Commit SHA for README update not returned by repo write tool; only blob SHA could be verified via GitHub contents API.
+approval_required: none
+next_stage_needs: Use Delivery Summary page 1310721 + README blob sha above; run actual tests/CI verification in Stage 9 before merge (provide command outputs + commit SHA).
+=== END HANDOFF ===</p>

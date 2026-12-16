@@ -1,0 +1,154 @@
+<p>HANDOFF RECEIVED: Planning and Jira backlog, status COMPLETE, open_issues none.</p>
+<h2>1. Executive Summary</h2>
+<p>Phase 1 (Epic <strong>TMSDLC-3</strong>) is a hardening pass that standardizes <strong>API error handling (E1)</strong>, tightens <strong>backend validation &amp; normalization (E2)</strong>, and ensures <strong>safe/atomic reorder (E5)</strong>—with <strong>safety tests</strong> to prevent drift. The design intentionally keeps the existing Express/SQLite/React boundaries and success payload shapes, focusing on predictable failures and testable contracts.</p>
+<h2>2. Inputs Used (what you relied on)</h2>
+<ul>
+<li><strong>BA HANDOFF (Stage 1)</strong>: scope E1/E2/E5 + tests; gaps G1–G4 (dual error path drift, code taxonomy ambiguity, reorder semantics traceability, safety-test mapping).</li>
+<li><strong>Planning HANDOFF (Stage 2)</strong>: Jira keys reused under epic TMSDLC-3: <strong>TMSDLC-4,7,8,10,13</strong> and tasks <strong>TMSDLC-26..30</strong>.</li>
+<li><strong>Repository tool reads (this stage)</strong>:</li>
+<li><code>server/index.js</code></li>
+<li><code>server/routes/todos.js</code></li>
+<li><code>server/db.js</code></li>
+<li><code>client/src/api/http.js</code></li>
+<li><code>client/src/components/ErrorBanner.jsx</code></li>
+<li>repo tree listing</li>
+</ul>
+<h2>3. Confirmed Facts</h2>
+<ul>
+<li>Stack: React+Vite client, Node+Express server, SQLite via <code>better-sqlite3</code>, Node test runner, GitHub Actions CI workflow exists.</li>
+<li>Current error envelope already present:</li>
+<li>global 404 + error middleware in <code>server/index.js</code></li>
+<li>route-level wrapper <code>asyncSafe()</code> + <code>sendError()</code> in <code>server/routes/todos.js</code></li>
+<li>client parses <code>{error:{...}}</code> in <code>client/src/api/http.js</code> and throws <code>ApiError</code></li>
+<li>Reorder endpoint uses <code>db.transaction()</code> and returns <code>{ success:true, todos, orderedIds }</code>.</li>
+<li>DB schema is created in <code>server/db.js</code> with table <code>todos</code> including <code>sort_order</code>.</li>
+</ul>
+<h2>4. Assumptions / Open Questions</h2>
+<ul>
+<li>Client-visible <code>error.code</code> remains constrained to standardized values (BAD_REQUEST, NOT_FOUND, CONFLICT, etc.); internal <code>VALIDATION_ERROR</code> stays server-only and maps to <code>BAD_REQUEST</code>.</li>
+<li>Reorder semantics remain as implemented: unknown IDs ⇒ 400; missing IDs/partial list ⇒ 409.</li>
+<li>UI continues to display banner-level errors only (no inline field errors) unless later required by story/task acceptance criteria.</li>
+</ul>
+<h2>5. Current Architecture (as-is)</h2>
+<ul>
+<li><strong>Client</strong>: React app calls API via <code>client/src/api/http.js</code> (<code>apiFetch</code>) and shows errors via <code>ErrorBanner</code>.</li>
+<li><strong>Server</strong>: Express app mounts <code>/api/todos</code> router; has global 404 + error-handling middleware.</li>
+<li><strong>DB</strong>: SQLite file <code>server/todos.db</code>; schema bootstrap in <code>server/db.js</code>.</li>
+</ul>
+<h2>6. Proposed Architecture (to-be)</h2>
+<h3>Components</h3>
+<ul>
+<li><strong>Backend</strong></li>
+<li>E1: Canonical error envelope contract and consistent mapping across both error mechanisms.</li>
+<li>E2: Strict validation &amp; normalization for query/body/path params.</li>
+<li>E5: Reorder remains atomic and rejects invalid/partial reorder requests deterministically.</li>
+<li><strong>Frontend</strong></li>
+<li>Continue throwing <code>ApiError</code> and surfacing message via <code>ErrorBanner</code>. Optional refinement: specific message for reorder 409 conflicts.</li>
+<li><strong>Tests</strong></li>
+<li>Add/adjust server/client tests to lock down envelope shape, validation rules, and reorder invariants.</li>
+</ul>
+<h3>Data Flow</h3>
+<ul>
+<li>Requests go through <code>apiFetch()</code> → Express routes → SQLite statements.</li>
+<li>On failures: server always returns <code>{ error: { code, message, details? } }</code>; client throws <code>ApiError</code> and UI renders <code>ErrorBanner</code>.</li>
+</ul>
+<h3>API Surface (contracts)</h3>
+<ul>
+<li>Success responses remain unchanged:</li>
+<li>GET <code>/api/todos</code> → <code>Todo[]</code></li>
+<li>POST <code>/api/todos</code> → <code>Todo</code></li>
+<li>PUT <code>/api/todos/:id</code> → <code>Todo</code></li>
+<li>DELETE <code>/api/todos/:id</code> → <code>{ success:true }</code></li>
+<li>PUT <code>/api/todos/reorder</code> → <code>{ success:true, todos: Todo[], orderedIds: number[] }</code></li>
+<li><strong>Error envelope (E1)</strong>:
+  <code>json
+  {
+    "error": {
+      "code": "BAD_REQUEST|NOT_FOUND|CONFLICT|UNAUTHORIZED|FORBIDDEN|UNPROCESSABLE_ENTITY|INTERNAL_SERVER_ERROR|ERROR",
+      "message": "string",
+      "details": {}
+    }
+  }</code></li>
+<li><code>details</code> only for 4xx; never for 5xx.</li>
+<li>Invalid JSON body returns 400 with message “Invalid JSON request body”.</li>
+</ul>
+<h3>Data Model</h3>
+<p>No schema changes in Phase 1. Existing <code>todos</code> table fields: <code>id,title,completed,category,priority,sort_order,created_at</code>.</p>
+<h2>7. Impact Analysis</h2>
+<h3>Frontend</h3>
+<ul>
+<li>No required UI change beyond consistent error display (already exists via <code>ErrorBanner</code>).</li>
+<li>Optional: show a tailored message on reorder conflict (409).</li>
+</ul>
+<h3>Backend</h3>
+<ul>
+<li>Keep validation helpers and error mapping consistent between route-level wrapper and global middleware; protect with tests.</li>
+</ul>
+<h3>Database</h3>
+<ul>
+<li>No migrations; reorder updates <code>sort_order</code> only.</li>
+</ul>
+<h3>DevOps/Infra</h3>
+<ul>
+<li>None; CI workflow already present.</li>
+</ul>
+<h3>File/Component Impact (confirmed-only)</h3>
+<ul>
+<li>Backend: <code>server/index.js</code>, <code>server/routes/todos.js</code>, <code>server/db.js</code></li>
+<li>Frontend: <code>client/src/api/http.js</code>, <code>client/src/components/ErrorBanner.jsx</code> (and likely <code>client/src/App.jsx</code> for wiring; not read in this stage)</li>
+<li>Tests: <code>server/routes/__tests__/todos.validation.test.js</code>, <code>client/src/api/__tests__/http.test.js</code>, <code>client/src/api/__tests__/todos.test.js</code></li>
+</ul>
+<h2>8. Dependencies</h2>
+<ul>
+<li>Jira: Epic <strong>TMSDLC-3</strong> with stories <strong>TMSDLC-4, TMSDLC-7, TMSDLC-8, TMSDLC-10, TMSDLC-13</strong> and tasks <strong>TMSDLC-26..30</strong>.</li>
+<li>Backend and client contracts must stay aligned (error envelope + codes).</li>
+</ul>
+<h2>9. Risks &amp; Mitigations</h2>
+<ul>
+<li><strong>Dual error mechanisms drift (G1/G2)</strong>: mitigate via contract tests for 404, invalid JSON, validation error, not found, conflict, and 500.</li>
+<li><strong>Reorder semantics ambiguity (G3)</strong>: mitigate by documenting and asserting 400 vs 409 behaviors in tests.</li>
+<li><strong>Normalization compatibility</strong>: mitigate by documenting exact normalization and locking it in with tests.</li>
+</ul>
+<h2>10. Implementation Guidance (phasing aligned to plan)</h2>
+<ol>
+<li>E1: lock envelope contract + mappings; ensure both route-level and middleware paths comply.</li>
+<li>E2: confirm validation/normalization rules and add tests for each.</li>
+<li>E5: add reorder tests for duplicates/unknown/missing; confirm atomic update invariant.</li>
+<li>Safety tests: extend server/client suites; add minimal E2E if adopted in TMSDLC-30.</li>
+</ol>
+<h2>11. Validation Checklist</h2>
+<ul>
+<li>All non-2xx responses conform to the envelope.</li>
+<li>Unknown query/body keys rejected with 400 and <code>details.fields</code>.</li>
+<li>Invalid JSON returns 400 with message “Invalid JSON request body”.</li>
+<li>Reorder:</li>
+<li>duplicates/malformed IDs → 400</li>
+<li>unknown IDs → 400 with <code>details.unknownIds</code></li>
+<li>missing IDs/partial list → 409 with <code>details.missingIds/expectedCount/receivedCount</code></li>
+<li>no partial updates on failure (atomicity)</li>
+</ul>
+<h2>Confluence publication (SD space)</h2>
+<ul>
+<li>Page existed and was <strong>updated</strong>: <strong>“TaskManager Phase 1 - Architecture and Design”</strong></li>
+<li><strong>Page ID:</strong> 884737 (VERIFIED via Confluence GET)</li>
+<li><strong>URL:</strong> https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design (VERIFIED via response links)</li>
+<li>Note: An initial Confluence PUT attempt failed with error:</li>
+<li><code>ServiceException: NullPointerException ... because "fromFormat" is null</code>
+  A subsequent PUT succeeded and the final content was verified by reading the page back.</li>
+</ul>
+<p>=== HANDOFF ===
+stage: Architecture and design
+status: COMPLETE
+repo: VandnaShukla147/todo-app
+branch: run/phase1-clean
+jira_keys: TMSDLC-3 (carried from Planning; NOT_VERIFIED here), TMSDLC-4 (carried; NOT_VERIFIED), TMSDLC-7 (carried; NOT_VERIFIED), TMSDLC-8 (carried; NOT_VERIFIED), TMSDLC-10 (carried; NOT_VERIFIED), TMSDLC-13 (carried; NOT_VERIFIED), TMSDLC-26 (carried; NOT_VERIFIED), TMSDLC-27 (carried; NOT_VERIFIED), TMSDLC-28 (carried; NOT_VERIFIED), TMSDLC-29 (carried; NOT_VERIFIED), TMSDLC-30 (carried; NOT_VERIFIED)
+pr_url: none
+confluence: TaskManager Phase 1 - Architecture and Design, page id 884737, https://shuklavandna56.atlassian.net/wiki/spaces/SD/pages/884737/TaskManager+Phase+1+-+Architecture+and+Design
+verdict: n/a
+artifacts: confluence_page_updated:884737 (version 13); repo_files_read=[server/index.js,server/routes/todos.js,server/db.js,client/src/api/http.js,client/src/components/ErrorBanner.jsx]; repo_tree_snapshot=HUMAN_VISIBLE_IN_RESPONSE
+changes_and_decisions: decisions made: none (documented existing contracts; preserved current 400/409 reorder behavior and standardized client-facing error codes as assumption)
+test_evidence: NOT_EXECUTED: npm ci | exit code n/a | n/a | commit SHA tested n/a | who ran it n/a
+open_issues: Confluence API intermittently errored on one PUT with "fromFormat is null" before succeeding.
+approval_required: Human review of Confluence page content for correctness of contracts (error code taxonomy and reorder 400/409 semantics).
+next_stage_needs: Use Confluence page 884737 as architecture source of truth; implement Phase 1 changes on branch run/phase1-clean without altering success payload shapes.
+=== END HANDOFF ===</p>
