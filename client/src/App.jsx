@@ -1,47 +1,66 @@
 import { useState, useEffect, useCallback } from 'react';
+import { describeError } from './api/http';
 import { fetchTodos, createTodo, updateTodo, deleteTodo, reorderTodos } from './api/todos';
 import TodoForm from './components/TodoForm';
 import TodoList from './components/TodoList';
 import FilterBar from './components/FilterBar';
+import ErrorBanner from './components/ErrorBanner';
 import styles from './App.module.css';
 
 export default function App() {
   const [todos, setTodos] = useState([]);
   const [filters, setFilters] = useState({ category: '', priority: '', search: '' });
   const [editingTodo, setEditingTodo] = useState(null);
+  const [error, setError] = useState('');
 
   const loadTodos = useCallback(async () => {
-    const data = await fetchTodos(filters);
-    setTodos(data);
+    try {
+      const data = await fetchTodos(filters);
+      setTodos(data);
+    } catch (err) {
+      setError(describeError(err));
+    }
   }, [filters]);
 
   useEffect(() => {
     loadTodos();
   }, [loadTodos]);
 
+  // Runs an API action; surfaces failures in the ErrorBanner (E1, TMSDLC-27).
+  const run = async (fn) => {
+    try {
+      setError('');
+      await fn();
+      return true;
+    } catch (err) {
+      setError(describeError(err));
+      return false;
+    }
+  };
+
   const handleCreate = async (data) => {
-    await createTodo(data);
+    await run(() => createTodo(data));
     loadTodos();
   };
 
   const handleUpdate = async (id, data) => {
-    await updateTodo(id, data);
-    setEditingTodo(null);
+    const ok = await run(() => updateTodo(id, data));
+    if (ok) setEditingTodo(null);
     loadTodos();
   };
 
   const handleDelete = async (id) => {
-    await deleteTodo(id);
+    await run(() => deleteTodo(id));
     loadTodos();
   };
 
   const handleToggle = async (todo) => {
-    await updateTodo(todo.id, { completed: !todo.completed });
+    await run(() => updateTodo(todo.id, { completed: !todo.completed }));
     loadTodos();
   };
 
   const handleReorder = async (orderedIds) => {
-    await reorderTodos(orderedIds);
+    await run(() => reorderTodos(orderedIds));
     loadTodos();
   };
 
@@ -50,6 +69,7 @@ export default function App() {
   return (
     <div className={styles.app}>
       <h1 className={styles.title}>Todo List</h1>
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
       <TodoForm
         onSubmit={editingTodo ? (data) => handleUpdate(editingTodo.id, data) : handleCreate}
         editingTodo={editingTodo}
