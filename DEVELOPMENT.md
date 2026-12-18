@@ -152,6 +152,10 @@ npm run preview   # Preview the production build
 
 Base URL: `http://localhost:3001`
 
+### Error response envelope
+
+All non-2xx responses use `{ "error": { "code", "message", "details?" } }`. Status to code: 400 BAD_REQUEST, 404 NOT_FOUND, 409 CONFLICT, 5xx INTERNAL_SERVER_ERROR (no details on 5xx). Invalid JSON bodies and unknown routes use the same envelope. Invalid ids (non-positive-integer) return 400.
+
 ### GET /api/todos
 
 Retrieve all todos with optional filtering.
@@ -161,8 +165,10 @@ Retrieve all todos with optional filtering.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | category | string | Filter by category |
-| priority | string | Filter by priority (low/medium/high) |
+| priority | string | Filter by priority (low/medium/high, case-insensitive) |
 | search | string | Search by title (partial match) |
+
+Empty-string values (e.g. `?category=`) are treated as unset. Unknown query parameters return `400 BAD_REQUEST` with `details.unknownFields`.
 
 **Example Requests:**
 
@@ -214,9 +220,12 @@ Create a new todo.
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| title | string | Yes | — | Todo title (must not be empty) |
-| category | string | No | "" | Category label |
-| priority | string | No | "medium" | Priority level (low/medium/high) |
+| title | string | Yes | — | Todo title (trimmed; must not be empty) |
+| category | string | No | "" | Category label (trimmed) |
+| priority | string | No | "medium" | low/medium/high; case-insensitive input, stored lower-case |
+| completed | boolean or 0/1 | No | 0 | Stored as 0/1 |
+
+Unknown body fields return `400 BAD_REQUEST`.
 
 **Response:** `201 Created`
 
@@ -235,7 +244,7 @@ Create a new todo.
 **Error Response:** `400 Bad Request`
 
 ```json
-{ "error": "Title is required" }
+{ "error": { "code": "BAD_REQUEST", "message": "Validation failed", "details": { "fields": { "title": "Title is required" } } } }
 ```
 
 ---
@@ -267,7 +276,7 @@ Update a specific todo.
 **Error Response:** `404 Not Found`
 
 ```json
-{ "error": "Todo not found" }
+{ "error": { "code": "NOT_FOUND", "message": "Todo not found" } }
 ```
 
 ---
@@ -285,7 +294,7 @@ curl -X DELETE http://localhost:3001/api/todos/1
 **Response:** `200 OK`
 
 ```json
-{ "message": "Todo deleted" }
+{ "success": true }
 ```
 
 **Error Response:** `404 Not Found`
@@ -309,10 +318,19 @@ The array index becomes the new `sort_order` value for each ID.
 **Response:** `200 OK`
 
 ```json
-{ "message": "Reordered" }
+{ "success": true, "orderedIds": [3, 1, 4, 2], "todos": [ /* all todos in new order */ ] }
 ```
 
-> This endpoint uses a database transaction to ensure atomicity.
+**Errors** (the list must contain every existing todo id exactly once):
+
+| Status | code | When | details |
+|--------|------|------|---------|
+| 400 | BAD_REQUEST | not a non-empty array of positive integers | none |
+| 400 | BAD_REQUEST | duplicate ids | `duplicateIds` |
+| 400 | BAD_REQUEST | ids that do not exist | `unknownIds` |
+| 409 | CONFLICT | existing todos missing from the list | `missingIds`, `expectedCount`, `receivedCount` |
+
+> Validation and updates run in one database transaction; on any failure no `sort_order` changes are applied.
 
 ---
 
@@ -328,7 +346,7 @@ CREATE TABLE IF NOT EXISTS todos (
   category    TEXT    DEFAULT '',
   priority    TEXT    DEFAULT 'medium',
   sort_order  INTEGER DEFAULT 0,
-  created_at  TEXT    DEFAULT (datetime('now', 'localtime'))
+  created_at  TEXT    DEFAULT (datetime('now'))
 );
 ```
 
@@ -340,7 +358,7 @@ CREATE TABLE IF NOT EXISTS todos (
 | category | TEXT | DEFAULT '' | Category label |
 | priority | TEXT | DEFAULT 'medium' | Priority level (low/medium/high) |
 | sort_order | INTEGER | DEFAULT 0 | Drag-and-drop sort order |
-| created_at | TEXT | DEFAULT datetime | Creation timestamp (local time) |
+| created_at | TEXT | DEFAULT datetime | Creation timestamp (UTC) |
 
 **Database Configuration:**
 - File path: `server/todos.db`
